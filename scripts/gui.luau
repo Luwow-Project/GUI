@@ -330,8 +330,6 @@ export type MenuBarDescriptor = {
 	read Children: Children<MenuDescriptor>?,
 }
 
-export type Descriptor = WindowDescriptor | ButtonDescriptor | TextLabelDescriptor | TextBoxDescriptor | TextAreaDescriptor | DropdownDescriptor | CheckboxDescriptor | ListViewDescriptor | CanvasDescriptor | PanelDescriptor | SplitViewDescriptor | ProgressBarDescriptor | RibbonDescriptor | RibbonTabDescriptor | RibbonGroupDescriptor | MenuBarDescriptor | MenuDescriptor | MenuItemDescriptor
-
 export type FileDialogFilter = {
 	Name: string,
 	Extensions: { string },
@@ -362,30 +360,6 @@ export type Control = {
 		overlap.
 	]=]
 	getChildren: (self: Control) -> { Control },
-
-	--[=[
-		The control's children of a type, in order.
-
-		@param type The children's Type, also their ClassName, such as "Button".
-	]=]
-	getChildrenOfType: ((self: Control, type: "Window") -> { Window })
-		& ((self: Control, type: "Button") -> { Button })
-		& ((self: Control, type: "TextLabel") -> { TextLabel })
-		& ((self: Control, type: "TextBox") -> { TextBox })
-		& ((self: Control, type: "TextArea") -> { TextArea })
-		& ((self: Control, type: "Dropdown") -> { Dropdown })
-		& ((self: Control, type: "Checkbox") -> { Checkbox })
-		& ((self: Control, type: "ListView") -> { ListView })
-		& ((self: Control, type: "Canvas") -> { Canvas })
-		& ((self: Control, type: "Panel") -> { Panel })
-		& ((self: Control, type: "SplitView") -> { SplitView })
-		& ((self: Control, type: "ProgressBar") -> { ProgressBar })
-		& ((self: Control, type: "Ribbon") -> { Ribbon })
-		& ((self: Control, type: "RibbonTab") -> { RibbonTab })
-		& ((self: Control, type: "RibbonGroup") -> { RibbonGroup })
-		& ((self: Control, type: "MenuBar") -> { MenuBar })
-		& ((self: Control, type: "Menu") -> { Menu })
-		& ((self: Control, type: "MenuItem") -> { MenuItem }),
 
 	--[=[
 		A signal fired with the property's new value when it's set.
@@ -789,6 +763,21 @@ export type MenuItem = Control & {
 
 local gui = {}
 
+export type Descriptors = WindowDescriptor | ButtonDescriptor | TextLabelDescriptor | TextBoxDescriptor | TextAreaDescriptor | DropdownDescriptor | CheckboxDescriptor | ListViewDescriptor | CanvasDescriptor | PanelDescriptor | SplitViewDescriptor | ProgressBarDescriptor | RibbonDescriptor | RibbonTabDescriptor | RibbonGroupDescriptor | MenuBarDescriptor | MenuDescriptor | MenuItemDescriptor
+export type Controls = Window | Button | TextLabel | TextBox | TextArea | Dropdown | Checkbox | ListView | Canvas | Panel | SplitView | ProgressBar | Ribbon | RibbonTab | RibbonGroup | MenuBar | Menu | MenuItem
+
+type function createComponentType(descriptors: type, controls: type)
+	local finalType = {}
+	local descriptorComponents = descriptors:components()
+	local controlComponents = controls:components()
+
+	for i = 1, #descriptorComponents do
+		table.insert(finalType, types.newfunction({head = {descriptorComponents[i]}}, {head = {controlComponents[i]}}))
+	end
+
+	return types.intersectionof(unpack(finalType))
+end
+
 --[=[
 	Creates the component of the descriptor's Type, with its Children. A Window is made at once. Any other
 	component is added to its descriptor's Parent, as add would, or is detached, with no parent, until it's added to a
@@ -797,26 +786,7 @@ local gui = {}
 	@param descriptor The descriptor of any component.
 	@return The new control.
 ]=]
-
-gui.createComponent = (nil :: any) :: ((descriptor: WindowDescriptor) -> Window)
-	& ((descriptor: ButtonDescriptor) -> Button)
-	& ((descriptor: TextLabelDescriptor) -> TextLabel)
-	& ((descriptor: TextBoxDescriptor) -> TextBox)
-	& ((descriptor: TextAreaDescriptor) -> TextArea)
-	& ((descriptor: DropdownDescriptor) -> Dropdown)
-	& ((descriptor: CheckboxDescriptor) -> Checkbox)
-	& ((descriptor: ListViewDescriptor) -> ListView)
-	& ((descriptor: CanvasDescriptor) -> Canvas)
-	& ((descriptor: PanelDescriptor) -> Panel)
-	& ((descriptor: SplitViewDescriptor) -> SplitView)
-	& ((descriptor: ProgressBarDescriptor) -> ProgressBar)
-	& ((descriptor: RibbonDescriptor) -> Ribbon)
-	& ((descriptor: RibbonTabDescriptor) -> RibbonTab)
-	& ((descriptor: RibbonGroupDescriptor) -> RibbonGroup)
-	& ((descriptor: MenuBarDescriptor) -> MenuBar)
-	& ((descriptor: MenuDescriptor) -> Menu)
-	& ((descriptor: MenuItemDescriptor) -> MenuItem)
-	& ((descriptor: Descriptor) -> Control)
+gui.createComponent = (nil :: any) :: createComponentType<Descriptors, Controls>
 
 --[=[
 	Shows a native file or folder picker dialog.
