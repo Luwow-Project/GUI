@@ -5,11 +5,8 @@
 
 namespace Luwow::Gui {
 
-TextArea::TextArea(const TextAreaDescriptor& descriptor, IWindow* parent) {
-    window = dynamic_cast<Window*>(parent);
-    if (!window) {
-        throw std::runtime_error("Parent window is not a Window");
-    }
+TextArea::TextArea(const TextAreaDescriptor& descriptor, IControl* parent) {
+    window = windowOf(parent);
 
     textView = Gtk::manage(new Gtk::TextView());
     textView->get_buffer()->set_text(descriptor.Text);
@@ -21,7 +18,7 @@ TextArea::TextArea(const TextAreaDescriptor& descriptor, IWindow* parent) {
     if (descriptor.Width > 0 && descriptor.Height > 0) {
         scrolled->set_size_request(descriptor.Width, descriptor.Height);
     }
-    window->getFixed()->put(*scrolled, descriptor.Left, descriptor.Top);
+    areaOf(parent)->put(*scrolled, descriptor.Left, descriptor.Top);
     scrolled->show_all();
 
     changed = textView->get_buffer()->signal_changed().connect([this] {
@@ -52,7 +49,7 @@ std::string TextArea::getText() const {
 }
 
 void TextArea::setBounds(int left, int top, int width, int height) {
-    window->getFixed()->move(*scrolled, left, top);
+    moveWidget(*scrolled, left, top);
     if (width > 0 && height > 0) {
         scrolled->set_size_request(width, height);
     }

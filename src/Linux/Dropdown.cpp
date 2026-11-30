@@ -5,11 +5,8 @@
 
 namespace Luwow::Gui {
 
-Dropdown::Dropdown(const DropdownDescriptor& descriptor, IWindow* parent) {
-    window = dynamic_cast<Window*>(parent);
-    if (!window) {
-        throw std::runtime_error("Parent window is not a Window");
-    }
+Dropdown::Dropdown(const DropdownDescriptor& descriptor, IControl* parent) {
+    window = windowOf(parent);
 
     combo = Gtk::manage(new Gtk::ComboBoxText());
     setItems(descriptor.Items);
@@ -17,7 +14,7 @@ Dropdown::Dropdown(const DropdownDescriptor& descriptor, IWindow* parent) {
     if (descriptor.Width > 0 && descriptor.Height > 0) {
         combo->set_size_request(descriptor.Width, descriptor.Height);
     }
-    window->getFixed()->put(*combo, descriptor.Left, descriptor.Top);
+    areaOf(parent)->put(*combo, descriptor.Left, descriptor.Top);
     combo->show();
 
     changed = combo->signal_changed().connect([this] {
@@ -48,7 +45,7 @@ int Dropdown::getSelected() const {
 }
 
 void Dropdown::setBounds(int left, int top, int width, int height) {
-    window->getFixed()->move(*combo, left, top);
+    moveWidget(*combo, left, top);
     if (width > 0 && height > 0) {
         combo->set_size_request(width, height);
     }

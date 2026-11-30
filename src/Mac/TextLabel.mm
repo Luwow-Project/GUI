@@ -6,13 +6,10 @@
 
 namespace Luwow::Gui {
 
-TextLabel::TextLabel(const TextLabelDescriptor& descriptor, IWindow* parent) {
-    window = dynamic_cast<Window*>(parent);
-    if (!window) {
-        throw std::runtime_error("Parent window is not a Window");
-    }
+TextLabel::TextLabel(const TextLabelDescriptor& descriptor, IControl* parent) {
+    window = windowOf(parent);
 
-    NSView* contentView = (__bridge NSView*)window->getNativeContentView();
+    NSView* contentView = (__bridge NSView*)contentViewOf(parent);
     if (!contentView) {
         throw std::runtime_error("Parent window has no content view");
     }

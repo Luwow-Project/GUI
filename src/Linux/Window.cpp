@@ -31,22 +31,26 @@ Window::Window(const WindowDescriptor& descriptor)
     }
     gtkWindow->move(left, top);
 
-    // The menu bar sits above the fixed area, so button coordinates are client
+    // The menu bar sits above the controls' area, so button coordinates are client
     // coordinates below the menu, matching the Win32 client area.
     vbox = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 0));
-    fixed = Gtk::manage(new Gtk::Fixed());
-    vbox->pack_start(*fixed, true, true, 0);
-    fixed->show();
+    area = Gtk::manage(new Gtk::Layout());
+    vbox->pack_start(*area, true, true, 0);
+    area->show();
     vbox->show();
     gtkWindow->add(*vbox);
 
     deleteConnection = gtkWindow->signal_delete_event().connect(sigc::mem_fun(*this, &Window::onDeleteEvent));
     configureConnection = gtkWindow->signal_configure_event().connect(sigc::mem_fun(*this, &Window::onConfigureEvent), false);
+    areaConnection = area->signal_size_allocate().connect([this](Gtk::Allocation&) {
+        if (open && onBoundsChanged) onBoundsChanged();
+    });
 }
 
 Window::~Window() {
     deleteConnection.disconnect();
     configureConnection.disconnect();
+    areaConnection.disconnect();
     markClosed();
 }
 
@@ -133,6 +137,17 @@ void Window::getBounds(int& left, int& top, int& width, int& height) const {
     }
     left = this->left;
     top = this->top;
+    width = this->width;
+    height = this->height;
+}
+
+// The area's once it's shown, and the window's size until then
+void Window::getContentSize(int& width, int& height) const {
+    if (open && area->get_mapped()) {
+        width = area->get_allocated_width();
+        height = area->get_allocated_height();
+        return;
+    }
     width = this->width;
     height = this->height;
 }

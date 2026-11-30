@@ -10,7 +10,7 @@ class Window;
 
 class TextLabel : public ITextLabel {
 public:
-    TextLabel(const TextLabelDescriptor& descriptor, IWindow* parent);
+    TextLabel(const TextLabelDescriptor& descriptor, IControl* parent);
     ~TextLabel() override;
     void* getNativeHandle() const override { return label->gobj(); }
 

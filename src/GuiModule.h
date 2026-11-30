@@ -28,12 +28,19 @@ public:
     void runEvents(int milliseconds);
 
     IWindow* createWindow(const WindowDescriptor& descriptor) override;
-    IButton* createButton(const ButtonDescriptor& descriptor, IWindow* window) override;
-    ITextLabel* createTextLabel(const TextLabelDescriptor& descriptor, IWindow* window) override;
-    ITextBox* createTextBox(const TextBoxDescriptor& descriptor, IWindow* window) override;
-    ITextArea* createTextArea(const TextAreaDescriptor& descriptor, IWindow* window) override;
-    IDropdown* createDropdown(const DropdownDescriptor& descriptor, IWindow* window) override;
-    ICheckbox* createCheckbox(const CheckboxDescriptor& descriptor, IWindow* window) override;
+    IPanel* createPanel(const PanelDescriptor& descriptor, IControl* parent) override;
+    ISplitView* createSplitView(const SplitViewDescriptor& descriptor, IControl* parent) override;
+    IProgressBar* createProgressBar(const ProgressBarDescriptor& descriptor, IControl* parent) override;
+    IRibbon* createRibbon(const RibbonDescriptor& descriptor, IControl* parent) override;
+    IRibbonTab* createRibbonTab(const RibbonTabDescriptor& descriptor, IControl* parent) override;
+    IButton* createButton(const ButtonDescriptor& descriptor, IControl* parent) override;
+    ITextLabel* createTextLabel(const TextLabelDescriptor& descriptor, IControl* parent) override;
+    ITextBox* createTextBox(const TextBoxDescriptor& descriptor, IControl* parent) override;
+    ITextArea* createTextArea(const TextAreaDescriptor& descriptor, IControl* parent) override;
+    IDropdown* createDropdown(const DropdownDescriptor& descriptor, IControl* parent) override;
+    ICheckbox* createCheckbox(const CheckboxDescriptor& descriptor, IControl* parent) override;
+    IListView* createListView(const ListViewDescriptor& descriptor, IControl* parent) override;
+    ICanvas* createCanvas(const CanvasDescriptor& descriptor, IControl* parent) override;
     IMenuBar* createMenuBar(IWindow* window) override;
     IMenu* createMenu(const MenuDescriptor& descriptor) override;
     IMenuItem* createMenuItem(const MenuItemDescriptor& descriptor, IWindow* window) override;

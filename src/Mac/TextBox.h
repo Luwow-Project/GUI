@@ -8,7 +8,7 @@ class Window;
 
 class TextBox : public ITextBox {
 public:
-    TextBox(const TextBoxDescriptor& descriptor, IWindow* parent);
+    TextBox(const TextBoxDescriptor& descriptor, IControl* parent);
     ~TextBox() override;
     void* getNativeHandle() const override { return nativeField; }
 

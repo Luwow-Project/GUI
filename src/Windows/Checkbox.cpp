@@ -5,20 +5,17 @@
 
 namespace Luwow::Gui {
 
-Checkbox::Checkbox(const CheckboxDescriptor& descriptor, IWindow* parent) {
-    window = dynamic_cast<Window*>(parent);
-    if (!window) {
-        throw std::runtime_error("Parent window is not a Window");
-    }
+Checkbox::Checkbox(const CheckboxDescriptor& descriptor, IControl* parent) {
+    window = windowOf(parent);
 
     id = window->registerControl(this);
 
-    HWND hParent = window->getHWND();
+    HWND hParent = hostOf(parent);
     hCheck = CreateWindowExA(
         0,
         "BUTTON",
         descriptor.Caption.c_str(),
-        WS_TABSTOP | WS_VISIBLE | WS_CHILD | BS_AUTOCHECKBOX,
+        WS_TABSTOP | WS_VISIBLE | WS_CHILD | WS_CLIPSIBLINGS | BS_AUTOCHECKBOX,
         descriptor.Left,
         descriptor.Top,
         descriptor.Width,

@@ -15,17 +15,21 @@
         self.cppTextBox->textChanged();
     }
 }
+
+- (void)controlTextDidEndEditing:(NSNotification*)notification {
+    NSInteger movement = [notification.userInfo[@"NSTextMovement"] integerValue];
+    if (self.cppTextBox) {
+        self.cppTextBox->committed(movement == NSReturnTextMovement);
+    }
+}
 @end
 
 namespace Luwow::Gui {
 
-TextBox::TextBox(const TextBoxDescriptor& descriptor, IWindow* parent) {
-    window = dynamic_cast<Window*>(parent);
-    if (!window) {
-        throw std::runtime_error("Parent window is not a Window");
-    }
+TextBox::TextBox(const TextBoxDescriptor& descriptor, IControl* parent) {
+    window = windowOf(parent);
 
-    NSView* contentView = (__bridge NSView*)window->getNativeContentView();
+    NSView* contentView = (__bridge NSView*)contentViewOf(parent);
     if (!contentView) {
         throw std::runtime_error("Parent window has no content view");
     }

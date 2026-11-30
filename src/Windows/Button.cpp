@@ -5,20 +5,17 @@
 
 namespace Luwow::Gui {
 
-Button::Button(const ButtonDescriptor& descriptor, IWindow* parent) {
-    window = dynamic_cast<Window*>(parent);
-    if (!window) {
-        throw std::runtime_error("Parent window is not a Window");
-    }
+Button::Button(const ButtonDescriptor& descriptor, IControl* parent) {
+    window = windowOf(parent);
 
     id = window->registerControl(this);
 
-    HWND hParent = window->getHWND();
+    HWND hParent = hostOf(parent);
     hButton = CreateWindowExA(
         0,
         "BUTTON",
         descriptor.Caption.c_str(),
-        WS_TABSTOP | WS_VISIBLE | WS_CHILD | BS_DEFPUSHBUTTON,
+        WS_TABSTOP | WS_VISIBLE | WS_CHILD | WS_CLIPSIBLINGS | BS_DEFPUSHBUTTON,
         descriptor.Left,
         descriptor.Top,
         descriptor.Width,

@@ -34,58 +34,107 @@ struct WindowDescriptor {
     int Height = 0;
     int Left = 0;
     int Top = 0;
+    // The size of the area its controls are placed in, which the window gives
+    int ContentWidth = 0;
+    int ContentHeight = 0;
 };
 
-struct ButtonDescriptor {
+// What every control in a window has: its bounds in the window, and whether it's shown and can be used
+struct DefaultDescriptor {
+    int Width = 0;
+    int Height = 0;
+    int Left = 0;
+    int Top = 0;
+    bool Visible = true;
+    bool Enabled = true;
+    // The height of its text in pixels, 0 for the platform's. Only a control with text has it.
+    int TextSize = 0;
+};
+
+// A frame with its title, holding controls
+struct PanelDescriptor : DefaultDescriptor {
+    std::string Title = "";
+};
+
+// Two panels side by side, or one above the other, with a divider between them
+struct SplitViewDescriptor : DefaultDescriptor {
+    bool Vertical = false;
+    // The first panel's width, or height when they're one above the other, in pixels. 0 for the platform's.
+    int DividerPosition = 0;
+    // The least width, or height when they're one above the other, each panel is given, which keeps the divider
+    // within them. 0 for none.
+    int MinimumFirst = 0;
+    int MinimumSecond = 0;
+};
+
+// A bar showing how much of some work is done
+struct ProgressBarDescriptor : DefaultDescriptor {
+    // From 0, none of it, to 1, all of it
+    double Value = 0;
+    // The work's length isn't known, so the bar moves on its own rather than showing Value
+    bool Indeterminate = false;
+};
+
+// Tabs above a page each, each page holding groups of controls side by side
+struct RibbonDescriptor : DefaultDescriptor {
+    // The 1-based position of the tab shown, 0 while it has none
+    int SelectedTab = 1;
+};
+
+// One of a ribbon's tabs and its page
+struct RibbonTabDescriptor {
+    std::string Title;
+};
+
+// A titled group of controls on a ribbon's page, which the ribbon places and sizes
+struct RibbonGroupDescriptor {
+    std::string Title;
+};
+
+struct ButtonDescriptor : DefaultDescriptor {
     std::string Caption = "";
-    int Width = 0;
-    int Height = 0;
-    int Left = 0;
-    int Top = 0;
 };
 
-struct TextLabelDescriptor {
+struct TextLabelDescriptor : DefaultDescriptor {
     std::string Text = "";
-    int Width = 0;
-    int Height = 0;
-    int Left = 0;
-    int Top = 0;
 };
 
-struct TextBoxDescriptor {
+struct TextBoxDescriptor : DefaultDescriptor {
     std::string Text = "";
-    int Width = 0;
-    int Height = 0;
-    int Left = 0;
-    int Top = 0;
 };
 
-struct TextAreaDescriptor {
+struct TextAreaDescriptor : DefaultDescriptor {
     std::string Text = "";
-    int Width = 0;
-    int Height = 0;
-    int Left = 0;
-    int Top = 0;
 };
 
-struct DropdownDescriptor {
+struct DropdownDescriptor : DefaultDescriptor {
     std::vector<std::string> Items;
     // 1-based, 0 for no item
     int SelectedIndex = 0;
-    int Width = 0;
-    int Height = 0;
-    int Left = 0;
-    int Top = 0;
 };
 
-struct CheckboxDescriptor {
+struct CheckboxDescriptor : DefaultDescriptor {
     std::string Caption = "";
     bool Checked = false;
-    int Width = 0;
-    int Height = 0;
-    int Left = 0;
-    int Top = 0;
 };
+
+// An item of a list, a tree's with its own items under it
+struct ListItem {
+    std::string Text;
+    std::vector<ListItem> Children;
+
+    bool operator==(const ListItem& other) const = default;
+};
+
+// A list of items the user picks one of, a tree when an item has items under it
+struct ListViewDescriptor : DefaultDescriptor {
+    std::vector<ListItem> Items;
+    // The 1-based position of the item selected at each level, empty for none
+    std::vector<int> SelectedIndex;
+};
+
+// A surface other libraries draw on, which reports the inputs started on it
+struct CanvasDescriptor : DefaultDescriptor {};
 
 struct MenuBarDescriptor {};
 

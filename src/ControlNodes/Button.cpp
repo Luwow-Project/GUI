@@ -4,23 +4,12 @@
 
 namespace Luwow::Gui::ControlNode {
 
-namespace {
-
-void applyBounds(Button& button) {
-    const ButtonDescriptor& p = button.properties;
-    button.native->setBounds(p.Left, p.Top, p.Width, p.Height);
-}
-
-} // namespace
-
 const Properties<Button>& Button::GetProperties() {
-    static const Properties<Button> properties = {
+    static const Properties<Button> properties = withDefaultTextProperties<Button>({
         stringProperty<Button, &ButtonDescriptor::Caption>("Caption", [](Button& button) {
             button.native->setCaption(button.properties.Caption);
         }),
-        pairProperty<Button, &ButtonDescriptor::Width, &ButtonDescriptor::Height>("Size", applyBounds),
-        pairProperty<Button, &ButtonDescriptor::Left, &ButtonDescriptor::Top>("Position", applyBounds),
-    };
+    });
     return properties;
 }
 
@@ -35,7 +24,7 @@ void Button::readProperties(lua_State* L, int index) {
 void Button::createNative(lua_State* L, Control* parent, size_t position) {
     (void)L;
     (void)position;
-    native.reset(module->createButton(properties, Window::containing(*parent)));
+    native.reset(module->createButton(properties, nativeControl(*parent)));
 }
 
 } // namespace Luwow::Gui::ControlNode

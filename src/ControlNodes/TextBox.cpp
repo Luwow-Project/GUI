@@ -4,23 +4,12 @@
 
 namespace Luwow::Gui::ControlNode {
 
-namespace {
-
-void applyBounds(TextBox& textBox) {
-    const TextBoxDescriptor& p = textBox.properties;
-    textBox.native->setBounds(p.Left, p.Top, p.Width, p.Height);
-}
-
-} // namespace
-
 const Properties<TextBox>& TextBox::GetProperties() {
-    static const Properties<TextBox> properties = {
+    static const Properties<TextBox> properties = withDefaultTextProperties<TextBox>({
         stringProperty<TextBox, &TextBoxDescriptor::Text>("Text", [](TextBox& textBox) {
             textBox.native->setText(textBox.properties.Text);
         }, false),
-        pairProperty<TextBox, &TextBoxDescriptor::Width, &TextBoxDescriptor::Height>("Size", applyBounds),
-        pairProperty<TextBox, &TextBoxDescriptor::Left, &TextBoxDescriptor::Top>("Position", applyBounds),
-    };
+    });
     return properties;
 }
 
@@ -35,8 +24,15 @@ void TextBox::readProperties(lua_State* L, int index) {
 void TextBox::createNative(lua_State* L, Control* parent, size_t position) {
     (void)L;
     (void)position;
-    native.reset(module->createTextBox(properties, Window::containing(*parent)));
+    native.reset(module->createTextBox(properties, nativeControl(*parent)));
     native->onTextChanged = syncHandler(*this);
+    std::weak_ptr<Control> weak = shared_from_this();
+    native->onCommitted = [weak](bool enter) {
+        fireFromNative(weak, "OnCommitted", [enter](lua_State* L) {
+            lua_pushboolean(L, enter);
+            return 1;
+        });
+    };
 }
 
 void TextBox::sync(lua_State* L) {

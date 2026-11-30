@@ -6,17 +6,14 @@
 
 namespace Luwow::Gui {
 
-Button::Button(const ButtonDescriptor& descriptor, IWindow* parent) {
-    window = dynamic_cast<Window*>(parent);
-    if (!window) {
-        throw std::runtime_error("Parent window is not a Window");
-    }
+Button::Button(const ButtonDescriptor& descriptor, IControl* parent) {
+    window = windowOf(parent);
 
     button = Gtk::manage(new Gtk::Button(windowsMnemonicToGtk(descriptor.Caption), true));
     if (descriptor.Width > 0 && descriptor.Height > 0) {
         button->set_size_request(descriptor.Width, descriptor.Height);
     }
-    window->getFixed()->put(*button, descriptor.Left, descriptor.Top);
+    areaOf(parent)->put(*button, descriptor.Left, descriptor.Top);
     button->show();
 
     clicked = button->signal_clicked().connect([this] {
@@ -35,7 +32,7 @@ void Button::setCaption(const std::string& caption) {
 }
 
 void Button::setBounds(int left, int top, int width, int height) {
-    window->getFixed()->move(*button, left, top);
+    moveWidget(*button, left, top);
     if (width > 0 && height > 0) {
         button->set_size_request(width, height);
     }

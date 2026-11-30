@@ -9,7 +9,7 @@ class Window;
 
 class Checkbox : public ICheckbox {
 public:
-    Checkbox(const CheckboxDescriptor& descriptor, IWindow* parent);
+    Checkbox(const CheckboxDescriptor& descriptor, IControl* parent);
     ~Checkbox();
     void* getNativeHandle() const override { return hCheck; }
 

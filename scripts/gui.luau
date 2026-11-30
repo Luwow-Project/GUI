@@ -40,16 +40,21 @@ export type WindowDescriptor = {
 	read Title: string,
 	read Size: Vector?,
 	read Position: Vector?,
-	read Children: Children<ButtonDescriptor | TextLabelDescriptor | TextBoxDescriptor | TextAreaDescriptor | DropdownDescriptor | CheckboxDescriptor | MenuBarDescriptor>?,
+	read Children: Children<ButtonDescriptor | TextLabelDescriptor | TextBoxDescriptor | TextAreaDescriptor | DropdownDescriptor | CheckboxDescriptor | ListViewDescriptor | CanvasDescriptor | PanelDescriptor | SplitViewDescriptor | ProgressBarDescriptor | RibbonDescriptor | MenuBarDescriptor>?,
 }
 
 export type ButtonDescriptor = {
 	read Type: "Button",
 	read Name: string?,
+	-- The Window or Panel it's added to by gui.createComponent. Not in a Children table or add, which add it already.
+	read Parent: Control?,
 	read Order: number?,
 	read Caption: string,
 	read Size: Vector?,
 	read Position: Vector?,
+	read Visible: boolean?,
+	read Enabled: boolean?,
+	read TextSize: number?,
 	-- Connected to OnPressed
 	read OnPressed: (() -> ())?,
 }
@@ -57,54 +62,243 @@ export type ButtonDescriptor = {
 export type TextLabelDescriptor = {
 	read Type: "TextLabel",
 	read Name: string?,
+	-- The Window or Panel it's added to by gui.createComponent. Not in a Children table or add, which add it already.
+	read Parent: Control?,
 	read Order: number?,
 	read Text: string,
 	read Size: Vector?,
 	read Position: Vector?,
+	read Visible: boolean?,
+	read Enabled: boolean?,
+	read TextSize: number?,
 }
 
 export type TextBoxDescriptor = {
 	read Type: "TextBox",
 	read Name: string?,
+	-- The Window or Panel it's added to by gui.createComponent. Not in a Children table or add, which add it already.
+	read Parent: Control?,
 	read Order: number?,
 	read Text: string?,
 	read Size: Vector?,
 	read Position: Vector?,
+	read Visible: boolean?,
+	read Enabled: boolean?,
+	read TextSize: number?,
+	-- Connected to OnCommitted
+	read OnCommitted: ((enterPressed: boolean) -> ())?,
+}
+
+--[=[
+	A native frame with its title, holding controls placed from its top left. They move, hide and are cut off with it.
+	In a SplitView it's one of its two panes, which the SplitView places and sizes, so its Size and Position aren't used.
+]=]
+export type PanelDescriptor = {
+	read Type: "Panel",
+	read Name: string?,
+	-- The Window, Panel or SplitView it's added to by gui.createComponent. Not in a Children table or add, which add it
+	-- already.
+	read Parent: Control?,
+	read Order: number?,
+	read Title: string?,
+	read Size: Vector?,
+	read Position: Vector?,
+	read Visible: boolean?,
+	read Enabled: boolean?,
+	read Children: Children<ButtonDescriptor | TextLabelDescriptor | TextBoxDescriptor | TextAreaDescriptor | DropdownDescriptor | CheckboxDescriptor | ListViewDescriptor | CanvasDescriptor | PanelDescriptor | SplitViewDescriptor | ProgressBarDescriptor | RibbonDescriptor>?,
+}
+
+--[=[
+	Two Panels side by side, or one above the other when its Orientation is "Vertical", with a divider between them
+	that the user drags, resizing both. DividerPosition is the first panel's width, or height when they're one above
+	the other, in pixels. The first panel keeps it as the SplitView is resized, and the second takes the rest. 0 leaves
+	it to the platform.
+]=]
+export type SplitViewDescriptor = {
+	read Type: "SplitView",
+	read Name: string?,
+	-- The Window or Panel it's added to by gui.createComponent. Not in a Children table or add, which add it already.
+	read Parent: Control?,
+	read Order: number?,
+	read Orientation: ("Horizontal" | "Vertical")?,
+	read DividerPosition: number?,
+	read MinimumPaneSizes: Vector?,
+	read Size: Vector?,
+	read Position: Vector?,
+	read Visible: boolean?,
+	read Enabled: boolean?,
+	read Children: Children<PanelDescriptor>?,
+}
+
+--[=[
+	A bar showing how much of some work is done: its Value, from 0 to 1. While it's Indeterminate the work's length
+	isn't known, so the bar moves on its own instead.
+]=]
+export type ProgressBarDescriptor = {
+	read Type: "ProgressBar",
+	read Name: string?,
+	-- The Window, Panel or RibbonGroup it's added to by gui.createComponent. Not in a Children table or add, which add
+	-- it already.
+	read Parent: Control?,
+	read Order: number?,
+	read Value: number?,
+	read Indeterminate: boolean?,
+	read Size: Vector?,
+	read Position: Vector?,
+	read Visible: boolean?,
+	read Enabled: boolean?,
+}
+
+--[=[
+	The platform's tabs, each showing a page of groups of controls. SelectedTab is the 1-based position of the tab
+	shown, the first by default.
+]=]
+export type RibbonDescriptor = {
+	read Type: "Ribbon",
+	read Name: string?,
+	-- The Window or Panel it's added to by gui.createComponent. Not in a Children table or add, which add it already.
+	read Parent: Control?,
+	read Order: number?,
+	read SelectedTab: number?,
+	read Size: Vector?,
+	read Position: Vector?,
+	read Visible: boolean?,
+	read Enabled: boolean?,
+	read Children: Children<RibbonTabDescriptor>?,
+}
+
+-- One of a Ribbon's tabs, its Title on the tab, with a page its groups are put on side by side
+export type RibbonTabDescriptor = {
+	read Type: "RibbonTab",
+	read Name: string?,
+	-- The Ribbon it's added to by gui.createComponent. Not in a Children table or add, which add it already.
+	read Parent: Control?,
+	read Order: number?,
+	read Title: string?,
+	read Children: Children<RibbonGroupDescriptor>?,
+}
+
+--[=[
+	A titled native frame on a ribbon tab's page, holding controls laid out left to right in order at their Size. Their
+	Position isn't used, and one that isn't Visible takes no room. The group is as wide as they are, and as tall as the
+	page.
+]=]
+export type RibbonGroupDescriptor = {
+	read Type: "RibbonGroup",
+	read Name: string?,
+	-- The RibbonTab it's added to by gui.createComponent. Not in a Children table or add, which add it already.
+	read Parent: Control?,
+	read Order: number?,
+	read Title: string?,
+	read Children: Children<ButtonDescriptor | TextLabelDescriptor | TextBoxDescriptor | DropdownDescriptor | CheckboxDescriptor | ProgressBarDescriptor>?,
 }
 
 export type TextAreaDescriptor = {
 	read Type: "TextArea",
 	read Name: string?,
+	-- The Window or Panel it's added to by gui.createComponent. Not in a Children table or add, which add it already.
+	read Parent: Control?,
 	read Order: number?,
 	read Text: string?,
 	read Size: Vector?,
 	read Position: Vector?,
+	read Visible: boolean?,
+	read Enabled: boolean?,
+	read TextSize: number?,
 }
 
 export type DropdownDescriptor = {
 	read Type: "Dropdown",
 	read Name: string?,
+	-- The Window or Panel it's added to by gui.createComponent. Not in a Children table or add, which add it already.
+	read Parent: Control?,
 	read Order: number?,
 	read Items: { string }?,
 	-- The 1-based position of the item selected, 0 for none
 	read SelectedIndex: number?,
 	read Size: Vector?,
 	read Position: Vector?,
+	read Visible: boolean?,
+	read Enabled: boolean?,
+	read TextSize: number?,
 }
 
 export type CheckboxDescriptor = {
 	read Type: "Checkbox",
 	read Name: string?,
+	-- The Window or Panel it's added to by gui.createComponent. Not in a Children table or add, which add it already.
+	read Parent: Control?,
 	read Order: number?,
 	read Caption: string,
 	read Checked: boolean?,
 	read Size: Vector?,
 	read Position: Vector?,
+	read Visible: boolean?,
+	read Enabled: boolean?,
+	read TextSize: number?,
+}
+
+--[=[
+	An item of a ListView: its text, or a table with its text and the items under it, which make the list a tree.
+]=]
+export type ListItem = string | { read Text: string, read Children: { read [number]: ListItem }? }
+
+export type ListViewDescriptor = {
+	read Type: "ListView",
+	read Name: string?,
+	-- The Window or Panel it's added to by gui.createComponent. Not in a Children table or add, which add it already.
+	read Parent: Control?,
+	read Order: number?,
+	read Items: { read [number]: ListItem }?,
+	-- The 1-based position of the item selected at each level, such as { 2, 1 }, or {} for none
+	read SelectedIndex: { number }?,
+	read Size: Vector?,
+	read Position: Vector?,
+	read Visible: boolean?,
+	read Enabled: boolean?,
+	read TextSize: number?,
+}
+
+--[=[
+	What an input on a Canvas is. MouseMovement is the mouse moving, which only InputChanged fires with.
+]=]
+export type InputType = "MouseButton1" | "MouseButton2" | "MouseScrollWheel" | "MouseMovement" | "Touch"
+
+--[=[
+	Where an input is, in pixels from the canvas's top left. For MouseScrollWheel it's which way the wheel turned
+	instead: x is 1 right and -1 left, y is 1 up and -1 down, and 0 the way it didn't turn.
+]=]
+export type InputPosition = { x: number, y: number }
+
+--[=[
+	A color's red, green and blue, each 0 to 255. `{ 255, 128, 0 }`
+]=]
+export type Color = { number }
+
+export type CanvasDescriptor = {
+	read Type: "Canvas",
+	read Name: string?,
+	-- The Window or Panel it's added to by gui.createComponent. Not in a Children table or add, which add it already.
+	read Parent: Control?,
+	read Order: number?,
+	read Size: Vector?,
+	read Position: Vector?,
+	read Visible: boolean?,
+	read Enabled: boolean?,
+	read TextSize: number?,
+	-- Connected to InputBegan
+	read InputBegan: ((type: InputType, position: InputPosition) -> ())?,
+	-- Connected to InputChanged
+	read InputChanged: ((type: InputType, position: InputPosition) -> ())?,
+	-- Connected to InputEnded
+	read InputEnded: ((type: InputType, position: InputPosition) -> ())?,
 }
 
 export type MenuItemDescriptor = {
 	read Type: "MenuItem",
 	read Name: string?,
+	-- The control it's added to by gui.createComponent. Not in a Children table or add, which add it already.
+	read Parent: Menu?,
 	read Order: number?,
 	read Title: string,
 	-- Connected to OnSelected
@@ -114,6 +308,8 @@ export type MenuItemDescriptor = {
 export type MenuDescriptor = {
 	read Type: "Menu",
 	read Name: string?,
+	-- The control it's added to by gui.createComponent. Not in a Children table or add, which add it already.
+	read Parent: MenuBar?,
 	read Order: number?,
 	read Title: string,
 	read Children: Children<MenuItemDescriptor>?,
@@ -122,11 +318,13 @@ export type MenuDescriptor = {
 export type MenuBarDescriptor = {
 	read Type: "MenuBar",
 	read Name: string?,
+	-- The control it's added to by gui.createComponent. Not in a Children table or add, which add it already.
+	read Parent: Window?,
 	read Order: number?,
 	read Children: Children<MenuDescriptor>?,
 }
 
-export type Descriptor = WindowDescriptor | ButtonDescriptor | TextLabelDescriptor | TextBoxDescriptor | TextAreaDescriptor | DropdownDescriptor | CheckboxDescriptor | MenuBarDescriptor | MenuDescriptor | MenuItemDescriptor
+export type Descriptor = WindowDescriptor | ButtonDescriptor | TextLabelDescriptor | TextBoxDescriptor | TextAreaDescriptor | DropdownDescriptor | CheckboxDescriptor | ListViewDescriptor | CanvasDescriptor | PanelDescriptor | SplitViewDescriptor | ProgressBarDescriptor | RibbonDescriptor | RibbonTabDescriptor | RibbonGroupDescriptor | MenuBarDescriptor | MenuDescriptor | MenuItemDescriptor
 
 export type FileDialogFilter = {
 	Name: string,
@@ -154,7 +352,8 @@ export type Control = {
 	read Parent: Control?,
 
 	--[=[
-		The control's children, in order.
+		The control's children, in order. Of those in a window, one earlier is in front of those after it where they
+		overlap.
 	]=]
 	getChildren: (self: Control) -> { Control },
 
@@ -170,6 +369,14 @@ export type Control = {
 		& ((self: Control, type: "TextArea") -> { TextArea })
 		& ((self: Control, type: "Dropdown") -> { Dropdown })
 		& ((self: Control, type: "Checkbox") -> { Checkbox })
+		& ((self: Control, type: "ListView") -> { ListView })
+		& ((self: Control, type: "Canvas") -> { Canvas })
+		& ((self: Control, type: "Panel") -> { Panel })
+		& ((self: Control, type: "SplitView") -> { SplitView })
+		& ((self: Control, type: "ProgressBar") -> { ProgressBar })
+		& ((self: Control, type: "Ribbon") -> { Ribbon })
+		& ((self: Control, type: "RibbonTab") -> { RibbonTab })
+		& ((self: Control, type: "RibbonGroup") -> { RibbonGroup })
 		& ((self: Control, type: "MenuBar") -> { MenuBar })
 		& ((self: Control, type: "Menu") -> { Menu })
 		& ((self: Control, type: "MenuItem") -> { MenuItem }),
@@ -186,21 +393,25 @@ export type Window = Control & {
 	Title: string,
 	Size: Vector,
 	Position: Vector,
+	-- The size of the area its controls are placed in, inside its frame and below its menu bar. It changes with the
+	-- window's size, firing its Changed signal.
+	read AbsoluteSize: Vector,
 
 	--[=[
-		Adds a Button, text control, Dropdown, Checkbox or MenuBar: a descriptor made into a new control, its own Children too, or a
-		detached control from gui.createComponent.
+		Adds a Button, text control, Dropdown, Checkbox, ListView, Canvas, Panel, SplitView, ProgressBar, Ribbon or MenuBar: a descriptor made
+		into a new control, its own Children too, or a detached control from gui.createComponent.
 
 		@param child The child's descriptor, or a detached control.
-		@param at The child's 1-based position, or a child to put it before. The end when it's left out.
+		@param at The child's 1-based position, or a child to put it before, which puts it in front of that child. The
+		end, behind the others, when it's left out.
 		@return The child control. The type of a control made with gui.createComponent is exact, so a script that needs it
 		can add that control.
 	]=]
 	add: (
 		self: Window,
-		child: ButtonDescriptor | Button | TextLabelDescriptor | TextLabel | TextBoxDescriptor | TextBox | TextAreaDescriptor | TextArea | DropdownDescriptor | Dropdown | CheckboxDescriptor | Checkbox | MenuBarDescriptor | MenuBar,
+		child: ButtonDescriptor | TextLabelDescriptor | TextBoxDescriptor | TextAreaDescriptor | DropdownDescriptor | CheckboxDescriptor | ListViewDescriptor | CanvasDescriptor | PanelDescriptor | SplitViewDescriptor | ProgressBarDescriptor | RibbonDescriptor | MenuBarDescriptor | Control,
 		at: (number | Control)?
-	) -> Button | TextLabel | TextBox | TextArea | Dropdown | Checkbox | MenuBar,
+	) -> Button | TextLabel | TextBox | TextArea | Dropdown | Checkbox | ListView | Canvas | Panel | SplitView | ProgressBar | Ribbon | MenuBar,
 
 	--[=[
 		Takes a child and its children away. Their controls can't be used after.
@@ -220,52 +431,302 @@ export type Window = Control & {
 	close: (self: Window) -> (),
 }
 
-export type Button = Control & {
-	Caption: string,
+--[=[
+	What every control in a window has. A control that isn't Visible is hidden, and one that isn't Enabled can't be
+	used, its children too. AbsoluteSize is the size it has on screen, which the platform may make other than its
+	Size, such as a Dropdown's height. It's read from the native control each time, `{ 0, 0 }` while the control is
+	detached. Its Changed signal fires as the platform resizes the control: its Size set, a SplitView's divider moved,
+	or the window laid out. On Linux it's the size GTK gave the control while it's shown, and otherwise GTK's minimum
+	size for it, a hidden control's too, which is at least its Size. A SplitView's panel that isn't shown has the part
+	of the SplitView it'll be given.
+]=]
+export type DefaultControl = Control & {
 	Size: Vector,
 	Position: Vector,
+	Visible: boolean,
+	Enabled: boolean,
+	read AbsoluteSize: Vector,
+}
+
+--[=[
+	What every control with text has too. TextSize is the height of its text in pixels, 0 for the platform's, and a
+	Canvas's is that of what drawText draws.
+]=]
+export type DefaultTextControl = DefaultControl & {
+	TextSize: number,
+}
+
+export type Button = DefaultTextControl & {
+	Caption: string,
 	-- Fired when the button is pressed
 	read OnPressed: Signal<>,
 }
 
-export type TextLabel = Control & {
+export type TextLabel = DefaultTextControl & {
 	Text: string,
-	Size: Vector,
-	Position: Vector,
 }
 
-export type TextBox = Control & {
+--[=[
+	A single-line text field. OnCommitted fires when the user commits its text: with true when they press Enter in it,
+	and false when the focus leaves it, so a script can use the text then rather than as each key changes it.
+]=]
+export type TextBox = DefaultTextControl & {
 	Text: string,
-	Size: Vector,
-	Position: Vector,
+	read OnCommitted: Signal<boolean>,
 }
 
-export type TextArea = Control & {
+--[=[
+	A native frame with its title, holding controls placed from its top left. They move, hide and are cut off with it.
+	In a SplitView it's one of its two panes, which the SplitView places and sizes, so its Size and Position aren't
+	used, and its AbsoluteSize is the size it's given.
+]=]
+export type Panel = DefaultControl & {
+	Title: string,
+
+	--[=[
+		Adds a Button, text control, Dropdown, Checkbox, ListView, Canvas, Panel, SplitView, ProgressBar or Ribbon: a descriptor made into a
+		new control, its own Children too, or a detached control from gui.createComponent.
+
+		@param child The child's descriptor, or a detached control.
+		@param at The child's 1-based position, or a child to put it before, which puts it in front of that child. The
+		end, behind the others, when it's left out.
+		@return The child control.
+	]=]
+	add: (
+		self: Panel,
+		child: ButtonDescriptor | TextLabelDescriptor | TextBoxDescriptor | TextAreaDescriptor | DropdownDescriptor | CheckboxDescriptor | ListViewDescriptor | CanvasDescriptor | PanelDescriptor | SplitViewDescriptor | ProgressBarDescriptor | RibbonDescriptor | Control,
+		at: (number | Control)?
+	) -> Button | TextLabel | TextBox | TextArea | Dropdown | Checkbox | ListView | Canvas | Panel | SplitView | ProgressBar | Ribbon,
+
+	--[=[
+		Takes a child and its children away. Their controls can't be used after.
+
+		@param child The child control, its Name, or its 1-based position.
+	]=]
+	remove: (self: Panel, child: Control | string | number) -> (),
+
+	--[=[
+		How far in from each edge the inside of its frame is, its title included at the top, in pixels, which the
+		platform's frame and font decide. All 0 while it's detached.
+	]=]
+	getContentInset: (self: Panel) -> { Left: number, Top: number, Right: number, Bottom: number },
+}
+
+--[=[
+	Two Panels side by side, or one above the other when its Orientation is "Vertical", with a divider between them
+	that the user drags, resizing both. Its DividerPosition is the first panel's width or height in pixels, rounded to
+	a whole pixel when it's set. It's where the divider is, which changes as it's dragged, as the platform places it
+	while it's 0, and as it's kept within the SplitView, firing its Changed signal. The first panel keeps it as the
+	SplitView is resized, and the second takes the rest. A single panel fills it.
+]=]
+export type SplitView = DefaultControl & {
+	Orientation: "Horizontal" | "Vertical",
+	DividerPosition: number,
+	-- The least width, or height when they're one above the other, of the first panel and the second, `{ 0, 0 }` for
+	-- none. The divider can't be dragged or set past them, and is kept within them as the SplitView is resized. The
+	-- first's wins when there isn't room for both.
+	MinimumPaneSizes: Vector,
+
+	--[=[
+		Adds a Panel, of two at most: a descriptor made into a new control, its own Children too, or a detached Panel.
+
+		@param child The panel's descriptor, or a detached Panel.
+		@param at The panel's 1-based position, or a panel to put it before. The end when it's left out.
+		@return The panel.
+	]=]
+	add: (self: SplitView, child: PanelDescriptor | Panel, at: (number | Control)?) -> Panel,
+
+	--[=[
+		Takes a panel and its children away. Their controls can't be used after.
+
+		@param child The panel, its Name, or its 1-based position.
+	]=]
+	remove: (self: SplitView, child: Control | string | number) -> (),
+}
+
+--[=[
+	The platform's progress bar, showing how much of some work is done: its Value, from 0 to 1. While it's
+	Indeterminate the work's length isn't known, so the bar moves on its own instead.
+]=]
+export type ProgressBar = DefaultControl & {
+	Value: number,
+	Indeterminate: boolean,
+}
+
+--[=[
+	The platform's tabs, each showing a page of groups of controls, laid out side by side from the page's left. Its
+	SelectedTab is the 1-based position of the tab shown, 0 while it has none. It changes as the user picks a tab, and
+	as tabs are added and removed, firing its Changed signal.
+]=]
+export type Ribbon = DefaultControl & {
+	SelectedTab: number,
+
+	--[=[
+		Adds a RibbonTab: a descriptor made into a new tab, its own Children too, or a detached RibbonTab.
+
+		@param child The tab's descriptor, or a detached RibbonTab.
+		@param at The tab's 1-based position, or a tab to put it before. The end when it's left out.
+		@return The tab.
+	]=]
+	add: (self: Ribbon, child: RibbonTabDescriptor | RibbonTab, at: (number | Control)?) -> RibbonTab,
+
+	--[=[
+		Takes a tab and its groups away. Their controls can't be used after.
+
+		@param child The tab, its Name, or its 1-based position.
+	]=]
+	remove: (self: Ribbon, child: Control | string | number) -> (),
+}
+
+-- One of a Ribbon's tabs, its Title on the tab, with a page its groups are put on side by side
+export type RibbonTab = Control & {
+	Title: string,
+
+	--[=[
+		Adds a RibbonGroup: a descriptor made into a new group, its own Children too, or a detached RibbonGroup.
+
+		@param child The group's descriptor, or a detached RibbonGroup.
+		@param at The group's 1-based position, or a group to put it before. The end when it's left out.
+		@return The group.
+	]=]
+	add: (self: RibbonTab, child: RibbonGroupDescriptor | RibbonGroup, at: (number | Control)?) -> RibbonGroup,
+
+	--[=[
+		Takes a group and its controls away. Their controls can't be used after.
+
+		@param child The group, its Name, or its 1-based position.
+	]=]
+	remove: (self: RibbonTab, child: Control | string | number) -> (),
+}
+
+--[=[
+	A titled native frame on a ribbon tab's page, holding controls laid out left to right in order at their Size,
+	Positions unused. One that isn't Visible takes no room. It's as wide as they are, and as tall as the page.
+]=]
+export type RibbonGroup = Control & {
+	Title: string,
+
+	--[=[
+		Adds a Button, TextLabel, TextBox, Dropdown, Checkbox or ProgressBar: a descriptor made into a new control, or
+		a detached control from gui.createComponent.
+
+		@param child The control's descriptor, or a detached control.
+		@param at The control's 1-based position, or a control to put it before. The end when it's left out.
+		@return The control.
+	]=]
+	add: (
+		self: RibbonGroup,
+		child: ButtonDescriptor | TextLabelDescriptor | TextBoxDescriptor | DropdownDescriptor | CheckboxDescriptor | ProgressBarDescriptor | Control,
+		at: (number | Control)?
+	) -> Button | TextLabel | TextBox | Dropdown | Checkbox | ProgressBar,
+
+	--[=[
+		Takes a control away. It can't be used after.
+
+		@param child The control, its Name, or its 1-based position.
+	]=]
+	remove: (self: RibbonGroup, child: Control | string | number) -> (),
+}
+
+export type TextArea = DefaultTextControl & {
 	Text: string,
-	Size: Vector,
-	Position: Vector,
 }
 
 --[=[
 	A list of items the user picks one of. Its SelectedIndex changes when they do, firing its Changed signal.
 ]=]
-export type Dropdown = Control & {
+export type Dropdown = DefaultTextControl & {
 	-- A new table each time it's read. Setting a shorter list leaves no item selected when the selected one is gone.
 	Items: { string },
 	-- The 1-based position of the item selected, 0 for none
 	SelectedIndex: number,
-	Size: Vector,
-	Position: Vector,
 }
 
 --[=[
 	A check box with its caption. Its Checked changes when the user clicks it, firing its Changed signal.
 ]=]
-export type Checkbox = Control & {
+export type Checkbox = DefaultTextControl & {
 	Caption: string,
 	Checked: boolean,
-	Size: Vector,
-	Position: Vector,
+}
+
+--[=[
+	A scrolling list of items the user picks one of, a tree when an item has items under it. Its SelectedIndex changes
+	when they do, firing its Changed signal.
+]=]
+export type ListView = DefaultTextControl & {
+	-- A new table each time it's read. Setting items without the selected one leaves no item selected.
+	Items: { ListItem },
+	-- The 1-based position of the item selected at each level, such as { 2, 1 }, or {} for none
+	SelectedIndex: { number },
+}
+
+--[=[
+	A surface drawn on with its methods, or by other libraries through its native handle. What's drawn stays, in the
+	order it was drawn, until clear. Each shape drawn is drawn over what's there, and only the part of the canvas it covers
+	is shown again. An input starting on it fires InputBegan, and its end fires InputEnded: a mouse
+	button's where it's released, even off the canvas. InputChanged fires with MouseMovement when the mouse moves over
+	the canvas, or anywhere while a button pressed on it is held, and with Touch when a touch on it moves. A turn of the
+	scroll wheel begins and ends at once, with the way it turned in place of where. While the canvas isn't Enabled
+	none of them fires.
+]=]
+export type Canvas = DefaultTextControl & {
+	read InputBegan: Signal<InputType, InputPosition>,
+	read InputChanged: Signal<InputType, InputPosition>,
+	read InputEnded: Signal<InputType, InputPosition>,
+
+	--[=[
+		Draws a line.
+
+		@param from Where it starts, in pixels from the canvas's top left.
+		@param to Where it ends.
+		@param color Black when it's left out.
+		@param thickness In pixels, 1 when it's left out.
+	]=]
+	drawLine: (self: Canvas, from: Vector, to: Vector, color: Color?, thickness: number?) -> (),
+
+	--[=[
+		Draws a rectangle's 1 pixel outline, or fills it.
+
+		@param position Its top left, in pixels from the canvas's top left.
+		@param size Its width and height.
+		@param color Black when it's left out.
+		@param filled Whether it's filled, false when it's left out.
+	]=]
+	drawRect: (self: Canvas, position: Vector, size: Vector, color: Color?, filled: boolean?) -> (),
+
+	--[=[
+		Draws text in the platform's font.
+
+		@param text The text.
+		@param position Its top left, in pixels from the canvas's top left.
+		@param color Black when it's left out.
+		@param size Its height in pixels. The canvas's TextSize when it's left out or 0.
+	]=]
+	drawText: (self: Canvas, text: string, position: Vector, color: Color?, size: number?) -> (),
+
+	--[=[
+		Draws an image file's picture, such as a PNG's or a JPEG's, over what's drawn, its transparent parts too.
+
+		@param data The file's contents.
+		@param position Its top left, in pixels from the canvas's top left.
+		@param size Its width and height, each more than 0, stretching it. Its own when it's left out.
+	]=]
+	drawImage: (self: Canvas, data: buffer, position: Vector, size: Vector?) -> (),
+
+	--[=[
+		Cuts what's drawn after it off outside a rectangle, until it's set again. What's drawn before keeps its own.
+		With no arguments, nothing drawn after it is cut off.
+
+		@param position The rectangle's top left.
+		@param size Its width and height, 0 or more.
+	]=]
+	setClip: (self: Canvas, position: Vector?, size: Vector?) -> (),
+
+	--[=[
+		Takes away everything drawn, and the clip rectangle.
+	]=]
+	clear: (self: Canvas) -> (),
 }
 
 export type MenuBar = Control & {
@@ -324,8 +785,8 @@ local gui = {}
 
 --[=[
 	Creates the component of the descriptor's Type, with its Children. A Window is made at once. Any other
-	component is detached, with no parent, until it's added to a control with add, and appears once it's in a
-	window's tree. A detached control's properties can be set meanwhile.
+	component is added to its descriptor's Parent, as add would, or is detached, with no parent, until it's added to a
+	control with add. It appears once it's in a window's tree. A detached control's properties can be set meanwhile.
 
 	@param descriptor The descriptor of any component.
 	@return The new control.
@@ -338,6 +799,14 @@ gui.createComponent = (nil :: any) :: ((descriptor: WindowDescriptor) -> Window)
 	& ((descriptor: TextAreaDescriptor) -> TextArea)
 	& ((descriptor: DropdownDescriptor) -> Dropdown)
 	& ((descriptor: CheckboxDescriptor) -> Checkbox)
+	& ((descriptor: ListViewDescriptor) -> ListView)
+	& ((descriptor: CanvasDescriptor) -> Canvas)
+	& ((descriptor: PanelDescriptor) -> Panel)
+	& ((descriptor: SplitViewDescriptor) -> SplitView)
+	& ((descriptor: ProgressBarDescriptor) -> ProgressBar)
+	& ((descriptor: RibbonDescriptor) -> Ribbon)
+	& ((descriptor: RibbonTabDescriptor) -> RibbonTab)
+	& ((descriptor: RibbonGroupDescriptor) -> RibbonGroup)
 	& ((descriptor: MenuBarDescriptor) -> MenuBar)
 	& ((descriptor: MenuDescriptor) -> Menu)
 	& ((descriptor: MenuItemDescriptor) -> MenuItem)

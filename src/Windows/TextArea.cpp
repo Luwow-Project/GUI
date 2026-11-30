@@ -6,20 +6,17 @@
 
 namespace Luwow::Gui {
 
-TextArea::TextArea(const TextAreaDescriptor& descriptor, IWindow* parent) {
-    window = dynamic_cast<Window*>(parent);
-    if (!window) {
-        throw std::runtime_error("Parent window is not a Window");
-    }
+TextArea::TextArea(const TextAreaDescriptor& descriptor, IControl* parent) {
+    window = windowOf(parent);
 
     id = window->registerControl(this);
 
-    HWND hParent = window->getHWND();
+    HWND hParent = hostOf(parent);
     hEdit = CreateWindowExA(
         WS_EX_CLIENTEDGE,
         "EDIT",
         descriptor.Text.c_str(),
-        WS_TABSTOP | WS_VISIBLE | WS_CHILD | WS_VSCROLL | ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN | ES_LEFT,
+        WS_TABSTOP | WS_VISIBLE | WS_CHILD | WS_CLIPSIBLINGS | WS_VSCROLL | ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN | ES_LEFT,
         descriptor.Left,
         descriptor.Top,
         descriptor.Width,

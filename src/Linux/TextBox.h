@@ -11,7 +11,7 @@ class Window;
 
 class TextBox : public ITextBox {
 public:
-    TextBox(const TextBoxDescriptor& descriptor, IWindow* parent);
+    TextBox(const TextBoxDescriptor& descriptor, IControl* parent);
     ~TextBox() override;
     void* getNativeHandle() const override { return entry->gobj(); }
 
@@ -24,6 +24,8 @@ private:
     Gtk::Entry* entry = nullptr;
     sigc::connection changed;
     sigc::connection scrolled;
+    sigc::connection activated;
+    sigc::connection focusLeft;
     bool updating = false;
 };
 

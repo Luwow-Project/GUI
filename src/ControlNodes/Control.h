@@ -32,6 +32,10 @@ public:
     Control* parent = nullptr;
     std::vector<std::shared_ptr<Control>> children;
     bool alive = true;
+    // When a property change is being applied to the native control
+    bool applying = false;
+    int absoluteWidth = 0;
+    int absoluteHeight = 0;
     // Registry refs of the control's signals, by event name or "Changed:<property>"
     std::unordered_map<std::string, int> signals;
 
@@ -48,6 +52,10 @@ public:
     // The event the control fires when the user activates its native control, and the native control. None by default.
     virtual const char* commandEvent() const { return nullptr; }
     virtual ICommandControl* commandControl() { return nullptr; }
+    // Every event the control fires
+    virtual std::vector<const char*> events() const;
+    // The bounds and state of a control in a window, which its native control is made with.
+    virtual const DefaultDescriptor* defaultDescriptor() const { return nullptr; }
 
     // Reads the properties of the descriptor table at index
     virtual void readProperties(lua_State* L, int index) = 0;
@@ -56,6 +64,9 @@ public:
     virtual void createNative(lua_State* L, Control* parent, size_t position) = 0;
     // Destroys the control's native control, its children's being already gone
     virtual void destroyNative() = 0;
+    // Its children's native controls were made, or one was added or taken away, or one of their properties or its
+    // own was set, for a control that lays its children out.
+    virtual void childrenChanged() {}
     // Brings the properties up to date with what the user changed on screen, firing their Changed
     // signals. Nothing changes them by default.
     virtual void sync(lua_State* L) { (void)L; }
@@ -71,8 +82,25 @@ std::function<void()> syncHandler(Control& control);
 bool isControlType(const std::string& className);
 std::string controlTypeNames();
 
+void setNativeVisible(void* handle, bool visible);
+void setNativeEnabled(void* handle, bool enabled);
+// Sets the height of its text in pixels, 0 for the platform's
+void setNativeTextSize(void* handle, int size);
+// Stacks the native controls of siblings by their handles, the first in front of the rest
+void setNativeStacking(const std::vector<void*>& handles);
+// Runs resized on the main thread each time the native control's size on screen changes, until it's destroyed
+void watchNativeSize(void* handle, std::function<void()> resized);
+// Moves and sizes it among its siblings, for a control that lays its children out
+void setNativeBounds(void* handle, int left, int top, int width, int height);
+// The size it has on screen, which the platform may have made other than its Size
+void getNativeSize(void* handle, int& width, int& height);
+
 // The platform's object of the control's native control, nullptr while it's detached or its window is closed
 void* nativeHandle(Control& control);
+// The control's native control, nullptr while it has none
+IControl* nativeControl(Control& control);
+// Fires the control's event from its native control's handler on the main thread
+void fireFromNative(const std::weak_ptr<Control>& weak, const char* event, const std::function<int(lua_State*)>& push);
 
 // The control's handle, the same userdata each time while one is held
 void pushControl(lua_State* L, const std::shared_ptr<Control>& control);

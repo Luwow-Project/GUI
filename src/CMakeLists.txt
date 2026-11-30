@@ -5,17 +5,19 @@ set(GUI_SOURCES
     GuiModule.h
     IGuiModule.h
     MainThreadCall.h
+    ControlNodes/Errors.cpp
+    ControlNodes/Errors.h
     ControlNodes/Handle.h
     ControlNodes/Property.h
 )
-foreach(node Control Window Button TextLabel TextBox TextArea Dropdown Checkbox MenuBar Menu MenuItem)
+foreach(node Control Window Button TextLabel TextBox TextArea Dropdown Checkbox ListView Canvas Panel SplitView ProgressBar Ribbon MenuBar Menu MenuItem)
     list(APPEND GUI_SOURCES ControlNodes/${node}.cpp ControlNodes/${node}.h)
 endforeach()
 
 if(WIN32)
     set(GUI_PLATFORM Windows)
     set(GUI_PLATFORM_EXTENSION .cpp)
-    set(GUI_PLATFORM_LIBRARIES user32 ole32 shell32)
+    set(GUI_PLATFORM_LIBRARIES user32 gdi32 ole32 shell32 comctl32 msimg32 windowscodecs uxtheme)
 elseif(APPLE)
     set(GUI_PLATFORM Mac)
     set(GUI_PLATFORM_EXTENSION .mm)
@@ -39,7 +41,7 @@ elseif(UNIX)
 endif()
 
 # Each platform implements the same controls, and the main loop in its Platform file
-foreach(control Window Button TextLabel TextBox TextArea Dropdown Checkbox MenuBar Menu MenuItem FileDialog)
+foreach(control Window Button TextLabel TextBox TextArea Dropdown Checkbox ListView Canvas Panel SplitView ProgressBar Ribbon RibbonTab MenuBar Menu MenuItem FileDialog)
     list(APPEND GUI_SOURCES ${GUI_PLATFORM}/${control}${GUI_PLATFORM_EXTENSION} ${GUI_PLATFORM}/${control}.h)
 endforeach()
 list(APPEND GUI_SOURCES ${GUI_PLATFORM}/Platform${GUI_PLATFORM_EXTENSION})

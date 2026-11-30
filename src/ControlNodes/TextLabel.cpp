@@ -4,23 +4,12 @@
 
 namespace Luwow::Gui::ControlNode {
 
-namespace {
-
-void applyBounds(TextLabel& label) {
-    const TextLabelDescriptor& p = label.properties;
-    label.native->setBounds(p.Left, p.Top, p.Width, p.Height);
-}
-
-} // namespace
-
 const Properties<TextLabel>& TextLabel::GetProperties() {
-    static const Properties<TextLabel> properties = {
+    static const Properties<TextLabel> properties = withDefaultTextProperties<TextLabel>({
         stringProperty<TextLabel, &TextLabelDescriptor::Text>("Text", [](TextLabel& label) {
             label.native->setText(label.properties.Text);
         }),
-        pairProperty<TextLabel, &TextLabelDescriptor::Width, &TextLabelDescriptor::Height>("Size", applyBounds),
-        pairProperty<TextLabel, &TextLabelDescriptor::Left, &TextLabelDescriptor::Top>("Position", applyBounds),
-    };
+    });
     return properties;
 }
 
@@ -35,7 +24,7 @@ void TextLabel::readProperties(lua_State* L, int index) {
 void TextLabel::createNative(lua_State* L, Control* parent, size_t position) {
     (void)L;
     (void)position;
-    native.reset(module->createTextLabel(properties, Window::containing(*parent)));
+    native.reset(module->createTextLabel(properties, nativeControl(*parent)));
 }
 
 } // namespace Luwow::Gui::ControlNode

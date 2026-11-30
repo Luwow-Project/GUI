@@ -1,10 +1,5 @@
 #include "Window.h"
-#include "Button.h"
-#include "TextLabel.h"
-#include "TextBox.h"
-#include "TextArea.h"
-#include "Dropdown.h"
-#include "Checkbox.h"
+#include "Panel.h"
 #include "MenuBar.h"
 #include "Handle.h"
 #include "ILuauHost.h"
@@ -28,6 +23,7 @@ const Properties<Window>& Window::GetProperties() {
         }),
         pairProperty<Window, &WindowDescriptor::Left, &WindowDescriptor::Top>("Position", &Window::applyBounds),
         pairProperty<Window, &WindowDescriptor::Width, &WindowDescriptor::Height>("Size", &Window::applyBounds),
+        readOnly(pairProperty<Window, &WindowDescriptor::ContentWidth, &WindowDescriptor::ContentHeight>("AbsoluteSize", nullptr)),
     };
     return properties;
 }
@@ -37,13 +33,7 @@ void Window::pushHandle(lua_State* L) {
 }
 
 bool Window::acceptsChild(const Control& child) const {
-    return dynamic_cast<const Button*>(&child)
-        || dynamic_cast<const TextLabel*>(&child)
-        || dynamic_cast<const TextBox*>(&child)
-        || dynamic_cast<const TextArea*>(&child)
-        || dynamic_cast<const Dropdown*>(&child)
-        || dynamic_cast<const Checkbox*>(&child)
-        || dynamic_cast<const MenuBar*>(&child);
+    return Panel::holds(child) || dynamic_cast<const MenuBar*>(&child);
 }
 
 void Window::readProperties(lua_State* L, int index) {
@@ -133,6 +123,7 @@ void Window::applyBounds(Window& window) {
 void Window::readBounds() {
     if (!native || !native->isOpen()) return;
     native->getBounds(properties.Left, properties.Top, properties.Width, properties.Height);
+    native->getContentSize(properties.ContentWidth, properties.ContentHeight);
 }
 
 } // namespace Luwow::Gui::ControlNode

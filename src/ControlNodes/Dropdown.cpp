@@ -6,11 +6,6 @@ namespace Luwow::Gui::ControlNode {
 
 namespace {
 
-void applyBounds(Dropdown& dropdown) {
-    const DropdownDescriptor& p = dropdown.properties;
-    dropdown.native->setBounds(p.Left, p.Top, p.Width, p.Height);
-}
-
 void applySelected(Dropdown& dropdown) {
     dropdown.native->setSelected(dropdown.properties.SelectedIndex - 1);
 }
@@ -72,12 +67,10 @@ Property<Dropdown> selectedIndexProperty() {
 } // namespace
 
 const Properties<Dropdown>& Dropdown::GetProperties() {
-    static const Properties<Dropdown> properties = {
+    static const Properties<Dropdown> properties = withDefaultTextProperties<Dropdown>({
         itemsProperty(),
         selectedIndexProperty(),
-        pairProperty<Dropdown, &DropdownDescriptor::Width, &DropdownDescriptor::Height>("Size", applyBounds),
-        pairProperty<Dropdown, &DropdownDescriptor::Left, &DropdownDescriptor::Top>("Position", applyBounds),
-    };
+    });
     return properties;
 }
 
@@ -92,7 +85,7 @@ void Dropdown::readProperties(lua_State* L, int index) {
 void Dropdown::createNative(lua_State* L, Control* parent, size_t position) {
     (void)L;
     (void)position;
-    native.reset(module->createDropdown(properties, Window::containing(*parent)));
+    native.reset(module->createDropdown(properties, nativeControl(*parent)));
     native->onSelectionChanged = syncHandler(*this);
 }
 

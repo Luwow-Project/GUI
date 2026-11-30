@@ -16,6 +16,7 @@ public:
     void pushHandle(lua_State* L) override;
     const char* commandEvent() const override { return "OnPressed"; }
     ICommandControl* commandControl() override { return native.get(); }
+    const DefaultDescriptor* defaultDescriptor() const override { return &properties; }
     void readProperties(lua_State* L, int index) override;
     void createNative(lua_State* L, Control* parent, size_t position) override;
     void destroyNative() override { native.reset(); }

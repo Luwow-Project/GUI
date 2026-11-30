@@ -19,13 +19,10 @@
 
 namespace Luwow::Gui {
 
-Button::Button(const ButtonDescriptor& descriptor, IWindow* parent) {
-    window = dynamic_cast<Window*>(parent);
-    if (!window) {
-        throw std::runtime_error("Parent window is not a Window");
-    }
+Button::Button(const ButtonDescriptor& descriptor, IControl* parent) {
+    window = windowOf(parent);
 
-    NSView* contentView = (__bridge NSView*)window->getNativeContentView();
+    NSView* contentView = (__bridge NSView*)contentViewOf(parent);
     if (!contentView) {
         throw std::runtime_error("Parent window has no content view");
     }

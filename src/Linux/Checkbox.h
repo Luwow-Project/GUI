@@ -11,7 +11,7 @@ class Window;
 
 class Checkbox : public ICheckbox {
 public:
-    Checkbox(const CheckboxDescriptor& descriptor, IWindow* parent);
+    Checkbox(const CheckboxDescriptor& descriptor, IControl* parent);
     ~Checkbox() override;
     void* getNativeHandle() const override { return check->gobj(); }
 

@@ -9,7 +9,7 @@ class Window;
 
 class Dropdown : public IDropdown {
 public:
-    Dropdown(const DropdownDescriptor& descriptor, IWindow* parent);
+    Dropdown(const DropdownDescriptor& descriptor, IControl* parent);
     ~Dropdown();
     void* getNativeHandle() const override { return hCombo; }
 

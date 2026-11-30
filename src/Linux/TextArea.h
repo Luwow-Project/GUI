@@ -12,7 +12,7 @@ class Window;
 
 class TextArea : public ITextArea {
 public:
-    TextArea(const TextAreaDescriptor& descriptor, IWindow* parent);
+    TextArea(const TextAreaDescriptor& descriptor, IControl* parent);
     ~TextArea() override;
     void* getNativeHandle() const override { return textView->gobj(); }
 

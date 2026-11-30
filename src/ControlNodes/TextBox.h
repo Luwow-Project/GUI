@@ -14,6 +14,8 @@ public:
     using Control::Control;
     const char* typeName() const override { return TypeName; }
     void pushHandle(lua_State* L) override;
+    std::vector<const char*> events() const override { return { "OnCommitted" }; }
+    const DefaultDescriptor* defaultDescriptor() const override { return &properties; }
     void readProperties(lua_State* L, int index) override;
     void createNative(lua_State* L, Control* parent, size_t position) override;
     void destroyNative() override { native.reset(); }

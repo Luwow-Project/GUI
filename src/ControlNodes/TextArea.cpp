@@ -4,23 +4,12 @@
 
 namespace Luwow::Gui::ControlNode {
 
-namespace {
-
-void applyBounds(TextArea& textArea) {
-    const TextAreaDescriptor& p = textArea.properties;
-    textArea.native->setBounds(p.Left, p.Top, p.Width, p.Height);
-}
-
-} // namespace
-
 const Properties<TextArea>& TextArea::GetProperties() {
-    static const Properties<TextArea> properties = {
+    static const Properties<TextArea> properties = withDefaultTextProperties<TextArea>({
         stringProperty<TextArea, &TextAreaDescriptor::Text>("Text", [](TextArea& textArea) {
             textArea.native->setText(textArea.properties.Text);
         }, false),
-        pairProperty<TextArea, &TextAreaDescriptor::Width, &TextAreaDescriptor::Height>("Size", applyBounds),
-        pairProperty<TextArea, &TextAreaDescriptor::Left, &TextAreaDescriptor::Top>("Position", applyBounds),
-    };
+    });
     return properties;
 }
 
@@ -35,7 +24,7 @@ void TextArea::readProperties(lua_State* L, int index) {
 void TextArea::createNative(lua_State* L, Control* parent, size_t position) {
     (void)L;
     (void)position;
-    native.reset(module->createTextArea(properties, Window::containing(*parent)));
+    native.reset(module->createTextArea(properties, nativeControl(*parent)));
     native->onTextChanged = syncHandler(*this);
 }
 

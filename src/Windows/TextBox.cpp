@@ -1,4 +1,5 @@
 #include <windows.h>
+#include <commctrl.h>
 #include "TextBox.h"
 #include "Window.h"
 #include <stdexcept>
@@ -6,20 +7,31 @@
 
 namespace Luwow::Gui {
 
-TextBox::TextBox(const TextBoxDescriptor& descriptor, IWindow* parent) {
-    window = dynamic_cast<Window*>(parent);
-    if (!window) {
-        throw std::runtime_error("Parent window is not a Window");
+namespace {
+
+LRESULT CALLBACK EnterProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam, UINT_PTR id, DWORD_PTR data) {
+    (void)id;
+    if (message == WM_CHAR && wParam == VK_RETURN) return 0;
+    if (message == WM_KEYDOWN && wParam == VK_RETURN) {
+        reinterpret_cast<TextBox*>(data)->committed(true);
+        return 0;
     }
+    return DefSubclassProc(hWnd, message, wParam, lParam);
+}
+
+} // namespace
+
+TextBox::TextBox(const TextBoxDescriptor& descriptor, IControl* parent) {
+    window = windowOf(parent);
 
     id = window->registerControl(this);
 
-    HWND hParent = window->getHWND();
+    HWND hParent = hostOf(parent);
     hEdit = CreateWindowExA(
         WS_EX_CLIENTEDGE,
         "EDIT",
         descriptor.Text.c_str(),
-        WS_TABSTOP | WS_VISIBLE | WS_CHILD | ES_AUTOHSCROLL | ES_LEFT,
+        WS_TABSTOP | WS_VISIBLE | WS_CHILD | WS_CLIPSIBLINGS | ES_AUTOHSCROLL | ES_LEFT,
         descriptor.Left,
         descriptor.Top,
         descriptor.Width,
@@ -33,11 +45,14 @@ TextBox::TextBox(const TextBoxDescriptor& descriptor, IWindow* parent) {
         window->unregisterControl(id);
         throw std::runtime_error("Failed to create text box");
     }
+    SetWindowSubclass(hEdit, EnterProc, 0, (DWORD_PTR)this);
 }
 
 TextBox::~TextBox() {
     window->unregisterControl(id);
-    if (window->isOpen()) DestroyWindow(hEdit);
+    if (!window->isOpen()) return;
+    RemoveWindowSubclass(hEdit, EnterProc, 0);
+    DestroyWindow(hEdit);
 }
 
 void TextBox::setText(const std::string& text) {

@@ -9,7 +9,7 @@ class Window;
 
 class TextArea : public ITextArea {
 public:
-    TextArea(const TextAreaDescriptor& descriptor, IWindow* parent);
+    TextArea(const TextAreaDescriptor& descriptor, IControl* parent);
     ~TextArea();
     void* getNativeHandle() const override { return hEdit; }
 

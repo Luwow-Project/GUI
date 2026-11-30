@@ -8,6 +8,13 @@
 #include "TextArea.h"
 #include "Dropdown.h"
 #include "Checkbox.h"
+#include "ListView.h"
+#include "Canvas.h"
+#include "Panel.h"
+#include "SplitView.h"
+#include "ProgressBar.h"
+#include "Ribbon.h"
+#include "RibbonTab.h"
 #include "MenuBar.h"
 #include "Menu.h"
 #include "MenuItem.h"
@@ -177,28 +184,56 @@ IWindow* GuiModule::createWindow(const WindowDescriptor& descriptor) {
     return new Window(descriptor);
 }
 
-IButton* GuiModule::createButton(const ButtonDescriptor& descriptor, IWindow* window) {
-    return new Button(descriptor, window);
+IPanel* GuiModule::createPanel(const PanelDescriptor& descriptor, IControl* parent) {
+    return new Panel(descriptor, parent);
 }
 
-ITextLabel* GuiModule::createTextLabel(const TextLabelDescriptor& descriptor, IWindow* window) {
-    return new TextLabel(descriptor, window);
+ISplitView* GuiModule::createSplitView(const SplitViewDescriptor& descriptor, IControl* parent) {
+    return new SplitView(descriptor, parent);
 }
 
-ITextBox* GuiModule::createTextBox(const TextBoxDescriptor& descriptor, IWindow* window) {
-    return new TextBox(descriptor, window);
+IProgressBar* GuiModule::createProgressBar(const ProgressBarDescriptor& descriptor, IControl* parent) {
+    return new ProgressBar(descriptor, parent);
 }
 
-ITextArea* GuiModule::createTextArea(const TextAreaDescriptor& descriptor, IWindow* window) {
-    return new TextArea(descriptor, window);
+IRibbon* GuiModule::createRibbon(const RibbonDescriptor& descriptor, IControl* parent) {
+    return new Ribbon(descriptor, parent);
 }
 
-IDropdown* GuiModule::createDropdown(const DropdownDescriptor& descriptor, IWindow* window) {
-    return new Dropdown(descriptor, window);
+IRibbonTab* GuiModule::createRibbonTab(const RibbonTabDescriptor& descriptor, IControl* parent) {
+    return new RibbonTab(descriptor, parent);
 }
 
-ICheckbox* GuiModule::createCheckbox(const CheckboxDescriptor& descriptor, IWindow* window) {
-    return new Checkbox(descriptor, window);
+IButton* GuiModule::createButton(const ButtonDescriptor& descriptor, IControl* parent) {
+    return new Button(descriptor, parent);
+}
+
+ITextLabel* GuiModule::createTextLabel(const TextLabelDescriptor& descriptor, IControl* parent) {
+    return new TextLabel(descriptor, parent);
+}
+
+ITextBox* GuiModule::createTextBox(const TextBoxDescriptor& descriptor, IControl* parent) {
+    return new TextBox(descriptor, parent);
+}
+
+ITextArea* GuiModule::createTextArea(const TextAreaDescriptor& descriptor, IControl* parent) {
+    return new TextArea(descriptor, parent);
+}
+
+IDropdown* GuiModule::createDropdown(const DropdownDescriptor& descriptor, IControl* parent) {
+    return new Dropdown(descriptor, parent);
+}
+
+ICheckbox* GuiModule::createCheckbox(const CheckboxDescriptor& descriptor, IControl* parent) {
+    return new Checkbox(descriptor, parent);
+}
+
+IListView* GuiModule::createListView(const ListViewDescriptor& descriptor, IControl* parent) {
+    return new ListView(descriptor, parent);
+}
+
+ICanvas* GuiModule::createCanvas(const CanvasDescriptor& descriptor, IControl* parent) {
+    return new Canvas(descriptor, parent);
 }
 
 IMenuBar* GuiModule::createMenuBar(IWindow* window) {

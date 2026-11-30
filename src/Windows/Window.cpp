@@ -9,7 +9,7 @@ Window::Window(const WindowDescriptor& descriptor) {
         WS_EX_CLIENTEDGE,
         "LuwowWindow",
         descriptor.Title.c_str(),
-        WS_OVERLAPPEDWINDOW,
+        WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
         descriptor.Left,
         descriptor.Top,
         descriptor.Width,
@@ -25,6 +25,13 @@ Window::Window(const WindowDescriptor& descriptor) {
     }
 
     SetWindowLongPtr(hWnd, GWLP_USERDATA, (LONG_PTR)this);
+}
+
+void Window::getContentSize(int& width, int& height) const {
+    RECT client = {};
+    if (hWnd) GetClientRect(hWnd, &client);
+    width = client.right;
+    height = client.bottom;
 }
 
 uint16_t Window::registerControl(IControl* control) {

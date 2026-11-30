@@ -152,6 +152,16 @@ void Window::getBounds(int& left, int& top, int& width, int& height) const {
     top = (int)(NSHeight(screenFrame) - NSMaxY(content));
 }
 
+void Window::getContentSize(int& width, int& height) const {
+    NSWindow* w = (__bridge NSWindow*)nativeWindow;
+    if (!w || !open) {
+        return;
+    }
+    NSSize size = [[w contentView] frame].size;
+    width = (int)size.width;
+    height = (int)size.height;
+}
+
 void* Window::getNativeContentView() const {
     NSWindow* w = (__bridge NSWindow*)nativeWindow;
     if (!w) {

@@ -11,7 +11,7 @@ class Window;
 
 class Dropdown : public IDropdown {
 public:
-    Dropdown(const DropdownDescriptor& descriptor, IWindow* parent);
+    Dropdown(const DropdownDescriptor& descriptor, IControl* parent);
     ~Dropdown() override;
     void* getNativeHandle() const override { return combo->gobj(); }
 

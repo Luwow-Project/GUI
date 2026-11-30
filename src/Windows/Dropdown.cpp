@@ -12,20 +12,17 @@ constexpr int ListHeight = 200;
 
 } // namespace
 
-Dropdown::Dropdown(const DropdownDescriptor& descriptor, IWindow* parent) {
-    window = dynamic_cast<Window*>(parent);
-    if (!window) {
-        throw std::runtime_error("Parent window is not a Window");
-    }
+Dropdown::Dropdown(const DropdownDescriptor& descriptor, IControl* parent) {
+    window = windowOf(parent);
 
     id = window->registerControl(this);
 
-    HWND hParent = window->getHWND();
+    HWND hParent = hostOf(parent);
     hCombo = CreateWindowExA(
         0,
         "COMBOBOX",
         "",
-        WS_TABSTOP | WS_VISIBLE | WS_CHILD | WS_VSCROLL | CBS_DROPDOWNLIST,
+        WS_TABSTOP | WS_VISIBLE | WS_CHILD | WS_CLIPSIBLINGS | WS_VSCROLL | CBS_DROPDOWNLIST,
         descriptor.Left,
         descriptor.Top,
         descriptor.Width,

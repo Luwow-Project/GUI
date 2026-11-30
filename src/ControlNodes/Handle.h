@@ -2,12 +2,15 @@
 
 #include "Control.h"
 #include "Property.h"
+#include "Errors.h"
 #include "Userdata.h"
 #include "lua.h"
 #include "lualib.h"
 
+#include <cctype>
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -52,9 +55,22 @@ public:
         const Property<N>& property = find(L);
         if (control.native) control.sync(L);
         typename Property<N>::Descriptor before = control.properties;
-        if (!property.read(L, 3, control.properties)) luaL_error(L, "%s must be %s", property.name, property.expected);
+        if (!property.read(L, 3, control.properties)) {
+            luaL_error(L, "%s's %s must be %s, got %s", Name, property.name, property.expected, describeValue(L, 3).c_str());
+        }
         if (property.same(before, control.properties)) return 0;
-        if (control.native) property.apply(control);
+        if (control.native) {
+            control.applying = true;
+            try {
+                property.apply(control);
+            } catch (...) {
+                control.applying = false;
+                throw;
+            }
+            control.applying = false;
+            if (control.parent) control.parent->childrenChanged();
+            control.childrenChanged();
+        }
         fireChanges(L, control, before);
         return 0;
     }
@@ -86,6 +102,14 @@ public:
         return 1;
     }
 
+    int getAbsoluteSize(lua_State* L) {
+        self(L);
+        lua_settop(L, 1);
+        lua_pushcfunction(L, AbsoluteSize, "AbsoluteSize");
+        lua_insert(L, 1);
+        return callFunctionOnMainThread(L);
+    }
+
     // control:getChildren(), in order
     int getChildren(lua_State* L) {
         Control& control = self(L);
@@ -100,8 +124,9 @@ public:
     // control:getChildrenOfType(type), the children of that Type, in order
     int getChildrenOfType(lua_State* L) {
         Control& control = self(L);
-        const char* type = luaL_checkstring(L, 2);
-        if (!isControlType(type)) luaL_error(L, "'%s' isn't a type of control, expected %s", type, controlTypeNames().c_str());
+        if (lua_type(L, 2) != LUA_TSTRING) luaL_error(L, "%s:getChildrenOfType takes a Type, a string, got %s", Name, describeValue(L, 2).c_str());
+        const char* type = lua_tostring(L, 2);
+        if (!isControlType(type)) luaL_error(L, "\"%s\" isn't a type of control, expected %s", type, controlTypeNames().c_str());
         lua_createtable(L, 0, 0);
         int count = 0;
         for (const std::shared_ptr<Control>& child : control.children) {
@@ -115,10 +140,11 @@ public:
     // control:bindToPropertyChanged(property), a signal fired with the new value when the property changes
     int bindToPropertyChanged(lua_State* L) {
         Control& control = self(L);
-        const char* property = luaL_checkstring(L, 2);
+        if (lua_type(L, 2) != LUA_TSTRING) luaL_error(L, "%s:bindToPropertyChanged takes a property's name, got %s", Name, describeValue(L, 2).c_str());
+        const char* property = lua_tostring(L, 2);
         const auto& properties = PropertyNames();
         if (properties.find(property) == properties.end()) {
-            luaL_error(L, "%s has no property '%s'", Name, property);
+            luaL_error(L, "%s has no property \"%s\"%s", Name, property, suggestion(property).c_str());
         }
         pushSignal(L, control, std::string("Changed:") + property);
         return 1;
@@ -129,8 +155,10 @@ public:
     int add(lua_State* L) {
         Control& control = self(L);
         std::shared_ptr<Control> child = controlArg(L, 2);
-        if (!child) luaL_checktype(L, 2, LUA_TTABLE);
-        else if (!child->alive) luaL_error(L, "the %s was removed", child->typeName());
+        if (!child && !lua_istable(L, 2)) {
+            luaL_error(L, "%s:add takes a descriptor or a detached control, got %s", Name, describeValue(L, 2).c_str());
+        }
+        if (child && !child->alive) luaL_error(L, "the %s was removed", child->typeName());
         size_t position = lua_isnoneornil(L, 3) ? control.children.size() : positionOf(L, control, 3, true);
         if (child) attachControl(L, child, control, position);
         else child = buildControl(L, 2, control.module, &control, position);
@@ -168,12 +196,18 @@ public:
             { "Parent", &Handle::getParent, nullptr },
         };
         for (const Property<N>& property : N::GetProperties()) {
-            properties.push_back({ property.name, &Handle::getProperty, &Handle::setProperty });
+            properties.push_back({ property.name, &Handle::getProperty, property.read ? &Handle::setProperty : nullptr });
         }
 
+        // Read from the native control, whose resizes fire its Changed signal
+        if (prototype.defaultDescriptor()) properties.push_back({ "AbsoluteSize", &Handle::getAbsoluteSize, nullptr });
         for (const PropertyDef& property : properties) PropertyNames().insert(property.name);
-        if (const char* event = prototype.commandEvent()) {
+        for (const char* event : prototype.events()) {
             properties.push_back({ event, &Handle::getEvent, nullptr });
+        }
+        for (const MethodDef& method : methods) Members()[method.name] = Member::Method;
+        for (const PropertyDef& property : properties) {
+            Members()[property.name] = property.setter ? Member::Settable : Member::ReadOnly;
         }
 
         Luwow::Engine::Userdata<Handle>::Register(L, methods, properties);
@@ -183,11 +217,12 @@ public:
         lua_getfield(L, -1, "__index");
         lua_pushcclosure(L, IndexMethods, Name, 1);
         lua_setfield(L, -2, "__index");
-        for (const char* metamethod : { "__namecall", "__newindex" }) {
-            lua_getfield(L, -1, metamethod);
-            lua_pushcclosure(L, OnMainThread, metamethod, 1);
-            lua_setfield(L, -2, metamethod);
-        }
+        lua_getfield(L, -1, "__namecall");
+        lua_pushcclosure(L, OnMainThread, "__namecall", 1);
+        lua_setfield(L, -2, "__namecall");
+        lua_getfield(L, -1, "__newindex");
+        lua_pushcclosure(L, NewIndex, "__newindex", 1);
+        lua_setfield(L, -2, "__newindex");
         lua_pop(L, 1);
     }
 
@@ -207,24 +242,72 @@ private:
         return properties;
     }
 
+    // What each name scripts can index a handle with is
+    enum class Member { Method, Settable, ReadOnly };
+    static std::unordered_map<std::string, Member>& Members() {
+        static std::unordered_map<std::string, Member> members;
+        return members;
+    }
+
+    // ", did you mean \"TextSize\"?" for a name that's one of N's but for its case, empty otherwise
+    static std::string suggestion(const char* name) {
+        auto lower = [](std::string text) {
+            for (char& c : text) c = (char)std::tolower((unsigned char)c);
+            return text;
+        };
+        std::string wanted = lower(name);
+        for (const auto& [member, kind] : Members()) {
+            if (lower(member) == wanted) return ", did you mean \"" + member + "\"?";
+        }
+        return {};
+    }
+
+    // The member named by the key at index 2, raising when N has none
+    static Member member(lua_State* L) {
+        const char* key = lua_tostring(L, 2);
+        auto found = key ? Members().find(key) : Members().end();
+        if (found == Members().end()) {
+            guiError(L, "%s has no property or method %s%s", Name, describeValue(L, 2).c_str(), key ? suggestion(key).c_str() : "");
+        }
+        return found->second;
+    }
+
     // The property named by the key at index 2, which the generated __index and __newindex found
     static const Property<N>& find(lua_State* L) {
         const char* key = lua_tostring(L, 2);
         for (const Property<N>& property : N::GetProperties()) {
             if (std::string(property.name) == key) return property;
         }
-        luaL_error(L, "%s has no property '%s'", Name, key);
+        luaL_error(L, "%s has no property \"%s\"", Name, key);
         return N::GetProperties().front();
     }
 
     // The generated __index, with control.method run on the main thread like control:method()
     static int IndexMethods(lua_State* L) {
+        member(L);
         lua_pushvalue(L, lua_upvalueindex(1));
         lua_pushvalue(L, 1);
         lua_pushvalue(L, 2);
         lua_call(L, 2, 1);
         if (lua_iscfunction(L, -1)) lua_pushcclosure(L, OnMainThread, "method", 1);
         return 1;
+    }
+
+    // The AbsoluteSize of the handle at index 1, on the main thread
+    static int AbsoluteSize(lua_State* L) {
+        int width = 0;
+        int height = 0;
+        if (void* handle = nativeHandle(*static_cast<Handle*>(lua_touserdata(L, 1))->control)) getNativeSize(handle, width, height);
+        pushPair(L, width, height);
+        return 1;
+    }
+
+    // The generated __newindex, after what's set is found to be a property scripts set
+    static int NewIndex(lua_State* L) {
+        Member kind = member(L);
+        if (kind == Member::Method) guiError(L, "%s's %s is a method, which can't be set", Name, lua_tostring(L, 2));
+        if (kind == Member::ReadOnly) guiError(L, "%s's %s is read-only", Name, lua_tostring(L, 2));
+        return OnMainThread(L);
     }
 
     static int OnMainThread(lua_State* L) {

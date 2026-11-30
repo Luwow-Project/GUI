@@ -1,8 +1,143 @@
 #import <Cocoa/Cocoa.h>
+#import <objc/runtime.h>
 
 #include "GuiModule.h"
+#include "Panel.h"
+#include "RibbonTab.h"
+#include "ControlNodes/Control.h"
+
+#include <functional>
+#include <memory>
+#include <unordered_map>
+#include <vector>
+
+// Stops a notification observer going when the view it's kept on goes
+@interface LuwowObserverRemover : NSObject
+@property (nonatomic, strong) id token;
+@end
+
+@implementation LuwowObserverRemover
+- (void)dealloc {
+    if (self.token) [[NSNotificationCenter defaultCenter] removeObserver:self.token];
+}
+@end
 
 namespace Luwow::Gui {
+
+namespace {
+
+// The key of the view's LuwowObserverRemover
+char ObserverKey = 0;
+
+// The view the window's content view, a panel or a split view holds, such as the scroll view around a text view,
+// which is what's shown
+NSView* placedView(void* handle) {
+    NSView* view = (__bridge NSView*)handle;
+    NSView* content = [[view window] contentView];
+    for (NSView* placed = view; [placed superview]; placed = [placed superview]) {
+        NSView* holder = [placed superview];
+        if (holder == content || [holder isKindOfClass:[LuwowPanelView class]] || [holder isKindOfClass:[NSSplitView class]]
+            || [holder isKindOfClass:[LuwowRibbonPageView class]]) return placed;
+    }
+    return view;
+}
+
+// Subviews by the rank of each in the map context points to
+NSComparisonResult byRank(NSView* a, NSView* b, void* context) {
+    const auto& ranks = *static_cast<const std::unordered_map<void*, NSInteger>*>(context);
+    NSInteger first = ranks.at((__bridge void*)a);
+    NSInteger second = ranks.at((__bridge void*)b);
+    return first < second ? NSOrderedAscending : first > second ? NSOrderedDescending : NSOrderedSame;
+}
+
+} // namespace
+
+void setNativeVisible(void* handle, bool visible) {
+    if (handle) [placedView(handle) setHidden:!visible];
+}
+
+// A text view is made read-only, the controls disabled
+void setNativeEnabled(void* handle, bool enabled) {
+    if (!handle) return;
+    id view = (__bridge id)handle;
+    if ([view isKindOfClass:[NSTextView class]]) {
+        [(NSTextView*)view setEditable:enabled];
+    } else if ([view isKindOfClass:[NSControl class]]) {
+        [(NSControl*)view setEnabled:enabled];
+    }
+}
+
+// The system font of the size in points, which are pixels at 1x, for the views that have a font
+void setNativeTextSize(void* handle, int size) {
+    if (!handle) return;
+    id view = (__bridge id)handle;
+    if ([view respondsToSelector:@selector(setFont:)]) [view setFont:[NSFont systemFontOfSize:size]];
+}
+
+void setNativeStacking(const std::vector<void*>& handles) {
+    @autoreleasepool {
+        NSView* front = placedView(handles.front());
+        NSView* holder = [front superview];
+        if (!holder) return;
+        std::unordered_map<void*, NSInteger> rank;
+        NSArray<NSView*>* subviews = [holder subviews];
+        for (NSUInteger i = 0; i < [subviews count]; ++i) rank[(__bridge void*)subviews[i]] = (NSInteger)i;
+        NSInteger behindAll = (NSInteger)[subviews count];
+        for (size_t i = 0; i < handles.size(); ++i) {
+            rank[(__bridge void*)placedView(handles[i])] = behindAll + (NSInteger)(handles.size() - i);
+        }
+        [holder sortSubviewsUsingFunction:byRank context:&rank];
+    }
+}
+
+void watchNativeSize(void* handle, std::function<void()> resized) {
+    @autoreleasepool {
+        NSView* view = placedView(handle);
+        [view setPostsFrameChangedNotifications:YES];
+        auto shared = std::make_shared<std::function<void()>>(std::move(resized));
+        id token = [[NSNotificationCenter defaultCenter] addObserverForName:NSViewFrameDidChangeNotification object:view queue:nil
+            usingBlock:^(NSNotification* notification) {
+                (void)notification;
+                std::function<void()> handler = *shared;
+                handler();
+            }];
+        LuwowObserverRemover* remover = [[LuwowObserverRemover alloc] init];
+        remover.token = token;
+        objc_setAssociatedObject(view, &ObserverKey, remover, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+}
+
+void setNativeBounds(void* handle, int left, int top, int width, int height) {
+    [placedView(handle) setFrame:NSMakeRect(left, top, width, height)];
+}
+
+void getNativeSize(void* handle, int& width, int& height) {
+    NSSize size = [placedView(handle) frame].size;
+    width = (int)size.width;
+    height = (int)size.height;
+}
+
+// Drawn into a bitmap of CanvasImage's format, which Core Graphics calls little-endian 32 bit, alpha first and
+// premultiplied
+bool decodeImage(const void* data, size_t size, CanvasImage& image) {
+    @autoreleasepool {
+        NSData* bytes = [NSData dataWithBytesNoCopy:const_cast<void*>(data) length:size freeWhenDone:NO];
+        NSBitmapImageRep* rep = [NSBitmapImageRep imageRepWithData:bytes];
+        CGImageRef decoded = [rep CGImage];
+        if (!decoded) return false;
+        image.width = (int)CGImageGetWidth(decoded);
+        image.height = (int)CGImageGetHeight(decoded);
+        image.pixels.assign((size_t)image.width * image.height * 4, 0);
+        CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+        CGContextRef context = CGBitmapContextCreate(image.pixels.data(), image.width, image.height, 8, image.width * 4, space,
+            kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
+        CGColorSpaceRelease(space);
+        if (!context) return false;
+        CGContextDrawImage(context, CGRectMake(0, 0, image.width, image.height), decoded);
+        CGContextRelease(context);
+        return true;
+    }
+}
 
 // stop: takes effect once an event is handled, so an empty one is posted for it
 void quitMainLoop() {

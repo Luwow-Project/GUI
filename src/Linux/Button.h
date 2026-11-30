@@ -11,7 +11,7 @@ class Window;
 
 class Button : public IButton {
 public:
-    Button(const ButtonDescriptor& descriptor, IWindow* parent);
+    Button(const ButtonDescriptor& descriptor, IControl* parent);
     ~Button() override;
     void* getNativeHandle() const override { return button->gobj(); }
 
