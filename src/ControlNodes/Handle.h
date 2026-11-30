@@ -121,22 +121,6 @@ public:
         return 1;
     }
 
-    // control:getChildrenOfType(type), the children of that Type, in order
-    int getChildrenOfType(lua_State* L) {
-        Control& control = self(L);
-        if (lua_type(L, 2) != LUA_TSTRING) luaL_error(L, "%s:getChildrenOfType takes a Type, a string, got %s", Name, describeValue(L, 2).c_str());
-        const char* type = lua_tostring(L, 2);
-        if (!isControlType(type)) luaL_error(L, "\"%s\" isn't a type of control, expected %s", type, controlTypeNames().c_str());
-        lua_createtable(L, 0, 0);
-        int count = 0;
-        for (const std::shared_ptr<Control>& child : control.children) {
-            if (std::string(child->typeName()) != type) continue;
-            pushControl(L, child);
-            lua_rawseti(L, -2, ++count);
-        }
-        return 1;
-    }
-
     // control:bindToPropertyChanged(property), a signal fired with the new value when the property changes
     int bindToPropertyChanged(lua_State* L) {
         Control& control = self(L);
@@ -177,7 +161,6 @@ public:
     static void Register(lua_State* L) {
         std::vector<MethodDef> methods = {
             { "getChildren", &Handle::getChildren },
-            { "getChildrenOfType", &Handle::getChildrenOfType },
             { "bindToPropertyChanged", &Handle::bindToPropertyChanged },
         };
         // A control made only to ask what every control of N has

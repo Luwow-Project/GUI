@@ -62,10 +62,6 @@ struct ControlTypes {
         return native;
     }
 
-    static bool has(const std::string& type) {
-        return ((type == ControlNodes::TypeName) || ...);
-    }
-
     static void registerHandles(lua_State* L) {
         (Handle<ControlNodes>::Register(L), ...);
     }
@@ -350,10 +346,6 @@ void fireSignal(lua_State* L, Control& control, const std::string& key, int narg
     lua_pop(L, 1);
 }
 
-bool isControlType(const std::string& className) {
-    return AllControlTypes::has(className);
-}
-
 void* nativeHandle(Control& control) {
     if (!ControlNode::Window::containing(control)) return nullptr;
     IControl* native = AllControlTypes::nativeOf(control);
@@ -370,10 +362,6 @@ void fireFromNative(const std::weak_ptr<Control>& weak, const char* event, const
     Luwow::Engine::StateLock lock(luauHost);
     lua_State* L = luauHost->getMainState();
     fireSignal(L, *control, event, push(L));
-}
-
-std::string controlTypeNames() {
-    return AllControlTypes::names();
 }
 
 // The tree

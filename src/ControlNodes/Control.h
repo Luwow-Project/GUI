@@ -78,10 +78,6 @@ Luwow::Engine::ILuauHost* controlHost();
 // The handler a native control runs when the user changes it, which brings the control's properties up to date
 std::function<void()> syncHandler(Control& control);
 
-// Whether className is a control's ClassName, and the ClassNames as "A, B or C"
-bool isControlType(const std::string& className);
-std::string controlTypeNames();
-
 void setNativeVisible(void* handle, bool visible);
 void setNativeEnabled(void* handle, bool enabled);
 // Sets the height of its text in pixels, 0 for the platform's
