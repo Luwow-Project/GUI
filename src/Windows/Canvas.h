@@ -29,8 +29,8 @@ private:
     void releaseBacking();
     static LRESULT CALLBACK Proc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam);
     // A mouse button pressed or released on the canvas, at a point of its client area
-    void press(InputType type, POINT point);
-    void release(InputType type, POINT point);
+    void press(PointerData::source button, POINT point);
+    void release(PointerData::source button, POINT point);
     // The mouse moved over the canvas, or anywhere while a press holds the capture
     void moved(POINT point);
     // The capture was taken away, which ends the presses left where the cursor is

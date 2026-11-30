@@ -18,7 +18,7 @@ public:
     void drawShape(const CanvasShape& shape) override;
 
     // From the view, at a point from its top left, and the wheel's direction
-    void mouse(InputPhase phase, InputType type, int x, int y) { input(phase, type, x, y); }
+    void pointer(PointerPhase phase, PointerData data) { input(phase, data); }
     void wheel(int right, int up) { scrolled(right, up); }
 
 private:

@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -205,20 +206,28 @@ public:
     virtual void setBounds(int left, int top, int width, int height) = 0;
 };
 
-// The kinds of input a canvas reports
-enum class InputType {
-    MouseButton1,
-    MouseButton2,
-    MouseScrollWheel,
-    MouseMovement,
-    Touch
+struct PointerData {
+    enum source {
+        Button1,
+        Button2,
+        Button3
+    } src;
+
+    struct position {
+        int x;
+        int y;
+    } pos;
+
+    // From 0 to 1, and from 0 to 359 degrees. Empty from a device that doesn't report it, such as a mouse.
+    std::optional<float> pressure;
+    std::optional<int> angle;
 };
 
 // Where an input is in its life on a canvas
-enum class InputPhase {
-    Began,
-    Changed,
-    Ended
+enum class PointerPhase {
+    Down,
+    Move,
+    Up
 };
 
 // A picture decoded for a canvas
@@ -261,7 +270,7 @@ struct CanvasShape {
 class ICanvas : public IControl {
 public:
     virtual ~ICanvas() = default;
-    std::function<void(InputPhase phase, InputType type, int x, int y)> onInput;
+    std::function<void(PointerPhase phase, PointerData pointerData)> onInput;
     // What it draws, in order, which its control holds. nullptr for nothing.
     const std::vector<CanvasShape>* shapes = nullptr;
     virtual void setBounds(int left, int top, int width, int height) = 0;
@@ -270,16 +279,17 @@ public:
 
 protected:
     // The handler may remove the canvas, so it's called from a copy and nothing of the canvas is used after
-    void input(InputPhase phase, InputType type, int x, int y) {
-        std::function<void(InputPhase, InputType, int, int)> handler = onInput;
-        if (handler) handler(phase, type, x, y);
+    void input(PointerPhase phase, PointerData pointerData) {
+        std::function<void(PointerPhase, PointerData)> handler = onInput;
+        if (handler) handler(phase, pointerData);
     }
     // A turn of the scroll wheel, which begins and ends at once. Each way is 1, -1 or 0 as onInput gives it.
     void scrolled(int right, int up) {
-        std::function<void(InputPhase, InputType, int, int)> handler = onInput;
+        std::function<void(PointerPhase, PointerData)> handler = onInput;
         if (!handler) return;
-        handler(InputPhase::Began, InputType::MouseScrollWheel, right, up);
-        handler(InputPhase::Ended, InputType::MouseScrollWheel, right, up);
+        PointerData data { .src = PointerData::source::Button3, .pos = PointerData::position { .x = right, .y = up } };
+        handler(PointerPhase::Down, data);
+        handler(PointerPhase::Up, data);
     }
 };
 

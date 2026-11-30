@@ -260,15 +260,21 @@ export type ListViewDescriptor = {
 }
 
 --[=[
-	What an input on a Canvas is. MouseMovement is the mouse moving, which only InputChanged fires with.
-]=]
-export type InputType = "MouseButton1" | "MouseButton2" | "MouseScrollWheel" | "MouseMovement" | "Touch"
+	A pointer on a Canvas. Its source is the mouse button, Button1 for the left one and for a touch or a pen, and
+	Button2 for the right one. The mouse moving with no button held is Button1 too. Button3 is the scroll wheel.
 
---[=[
-	Where an input is, in pixels from the canvas's top left. For MouseScrollWheel it's which way the wheel turned
-	instead: x is 1 right and -1 left, y is 1 up and -1 down, and 0 the way it didn't turn.
+	Its position is in pixels from the canvas's top left. For Button3 it's which way the wheel turned instead: x is 1
+	right and -1 left, y is 1 up and -1 down, and 0 the way it didn't turn.
+
+	Its pressure is from 0 to 1, and its angle from 0 to 359 degrees, both nil from a device that doesn't report them,
+	such as a mouse.
 ]=]
-export type InputPosition = { x: number, y: number }
+export type PointerData = {
+	source: string,
+	position: { x: number, y: number },
+	pressure: number?,
+	angle: number?,
+}
 
 --[=[
 	A color's red, green and blue, each 0 to 255. `{ 255, 128, 0 }`
@@ -286,12 +292,12 @@ export type CanvasDescriptor = {
 	read Visible: boolean?,
 	read Enabled: boolean?,
 	read TextSize: number?,
-	-- Connected to InputBegan
-	read InputBegan: ((type: InputType, position: InputPosition) -> ())?,
-	-- Connected to InputChanged
-	read InputChanged: ((type: InputType, position: InputPosition) -> ())?,
-	-- Connected to InputEnded
-	read InputEnded: ((type: InputType, position: InputPosition) -> ())?,
+	-- Connected to PointerDown
+	read PointerDown: ((pointerData: PointerData) -> ())?,
+	-- Connected to PointerMove
+	read PointerMove: ((pointerData: PointerData) -> ())?,
+	-- Connected to PointerUp
+	read PointerUp: ((pointerData: PointerData) -> ())?,
 }
 
 export type MenuItemDescriptor = {
@@ -664,16 +670,16 @@ export type ListView = DefaultTextControl & {
 --[=[
 	A surface drawn on with its methods, or by other libraries through its native handle. What's drawn stays, in the
 	order it was drawn, until clear. Each shape drawn is drawn over what's there, and only the part of the canvas it covers
-	is shown again. An input starting on it fires InputBegan, and its end fires InputEnded: a mouse
-	button's where it's released, even off the canvas. InputChanged fires with MouseMovement when the mouse moves over
-	the canvas, or anywhere while a button pressed on it is held, and with Touch when a touch on it moves. A turn of the
-	scroll wheel begins and ends at once, with the way it turned in place of where. While the canvas isn't Enabled
-	none of them fires.
+	is shown again. A mouse button, a touch or a pen pressed on it fires PointerDown, and its release fires PointerUp: a
+	mouse button's where it's released, even off the canvas. PointerMove fires when the mouse or a pen moves over the
+	canvas, or anywhere while a button pressed on it is held, and when a touch on it moves. A turn of the scroll wheel
+	fires PointerDown and PointerUp at once, as Button3, with the way it turned in place of where. While the canvas
+	isn't Enabled none of them fires.
 ]=]
 export type Canvas = DefaultTextControl & {
-	read InputBegan: Signal<InputType, InputPosition>,
-	read InputChanged: Signal<InputType, InputPosition>,
-	read InputEnded: Signal<InputType, InputPosition>,
+	read PointerDown: Signal<PointerData>,
+	read PointerMove: Signal<PointerData>,
+	read PointerUp: Signal<PointerData>,
 
 	--[=[
 		Draws a line.

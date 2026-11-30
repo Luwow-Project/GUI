@@ -2,6 +2,7 @@
 #include "Window.h"
 
 #include <algorithm>
+#include <cmath>
 #include <stdexcept>
 
 namespace Luwow::Gui {
@@ -138,19 +139,35 @@ Gdk::Rectangle Canvas::paintShape(const Cairo::RefPtr<Cairo::Context>& cairo, co
     return bounds;
 }
 
+namespace {
+
+// At x and y, with its pressure and angle where the device reports them, such as a pen. GTK gives both from 0 to 1,
+// the angle as a part of a turn.
+PointerData pointerAt(PointerData::source source, GdkEvent* event, double x, double y) {
+    PointerData pointer = { .src = source, .pos = { .x = (int)x, .y = (int)y } };
+    double value = 0;
+    if (gdk_event_get_axis(event, GDK_AXIS_PRESSURE, &value)) pointer.pressure = (float)std::clamp(value, 0.0, 1.0);
+    if (gdk_event_get_axis(event, GDK_AXIS_ROTATION, &value)) pointer.angle = (int)std::lround(std::clamp(value, 0.0, 1.0) * 360) % 360;
+    return pointer;
+}
+
+} // namespace
+
 bool Canvas::onButton(GdkEventButton* event) {
-    bool began = event->type == GDK_BUTTON_PRESS;
-    if ((!began && event->type != GDK_BUTTON_RELEASE) || gdk_event_get_pointer_emulated((GdkEvent*)event)) return true;
+    bool down = event->type == GDK_BUTTON_PRESS;
+    if ((!down && event->type != GDK_BUTTON_RELEASE) || gdk_event_get_pointer_emulated((GdkEvent*)event)) return true;
     if (event->button != GDK_BUTTON_PRIMARY && event->button != GDK_BUTTON_SECONDARY) return false;
-    InputType type = event->button == GDK_BUTTON_PRIMARY ? InputType::MouseButton1 : InputType::MouseButton2;
-    input(began ? InputPhase::Began : InputPhase::Ended, type, (int)event->x, (int)event->y);
+    PointerData::source button = event->button == GDK_BUTTON_PRIMARY ? PointerData::Button1 : PointerData::Button2;
+    input(down ? PointerPhase::Down : PointerPhase::Up, pointerAt(button, (GdkEvent*)event, event->x, event->y));
     return true;
 }
 
-// Over the canvas, or anywhere while a press grabs the pointer
+// Over the canvas, or anywhere while a press grabs the pointer, with the button held: Button2 only when it's the
+// right one alone, and Button1 while none is
 bool Canvas::onMotion(GdkEventMotion* event) {
     if (gdk_event_get_pointer_emulated((GdkEvent*)event)) return true;
-    input(InputPhase::Changed, InputType::MouseMovement, (int)event->x, (int)event->y);
+    bool right = (event->state & GDK_BUTTON3_MASK) && !(event->state & GDK_BUTTON1_MASK);
+    input(PointerPhase::Move, pointerAt(right ? PointerData::Button2 : PointerData::Button1, (GdkEvent*)event, event->x, event->y));
     return true;
 }
 
@@ -169,13 +186,15 @@ bool Canvas::onScroll(GdkEventScroll* event) {
     return true;
 }
 
+// A touch is Button1
 bool Canvas::onTouch(GdkEventTouch* event) {
+    PointerData pointer = pointerAt(PointerData::Button1, (GdkEvent*)event, event->x, event->y);
     if (event->type == GDK_TOUCH_BEGIN) {
-        input(InputPhase::Began, InputType::Touch, (int)event->x, (int)event->y);
+        input(PointerPhase::Down, pointer);
     } else if (event->type == GDK_TOUCH_UPDATE) {
-        input(InputPhase::Changed, InputType::Touch, (int)event->x, (int)event->y);
+        input(PointerPhase::Move, pointer);
     } else if (event->type == GDK_TOUCH_END || event->type == GDK_TOUCH_CANCEL) {
-        input(InputPhase::Ended, InputType::Touch, (int)event->x, (int)event->y);
+        input(PointerPhase::Up, pointer);
     }
     return true;
 }

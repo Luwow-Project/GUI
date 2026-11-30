@@ -2,10 +2,12 @@
 
 #include "Canvas.h"
 #include "Window.h"
+#include <algorithm>
+#include <cmath>
 #include <stdexcept>
 
-using Luwow::Gui::InputPhase;
-using Luwow::Gui::InputType;
+using Luwow::Gui::PointerData;
+using Luwow::Gui::PointerPhase;
 
 // A mouse button pressed on a view sends it the release too, wherever it is
 @interface LuwowCanvasView : NSView {
@@ -158,20 +160,28 @@ using Luwow::Gui::InputType;
     return YES;
 }
 
-- (void)report:(NSEvent*)event phase:(InputPhase)phase type:(InputType)type {
+// From the view's top left. A tablet's pen gives its pressure, from 0 to 1, and its rotation in degrees, which a mouse
+// doesn't.
+- (void)report:(NSEvent*)event phase:(PointerPhase)phase button:(PointerData::source)button {
     if (!self.cppCanvas) return;
     NSPoint point = [self convertPoint:[event locationInWindow] fromView:nil];
-    self.cppCanvas->mouse(phase, type, (int)point.x, (int)point.y);
+    PointerData pointer = { .src = button, .pos = { .x = (int)point.x, .y = (int)point.y } };
+    if ([event subtype] == NSEventSubtypeTabletPoint) {
+        pointer.pressure = std::clamp((float)[event pressure], 0.0f, 1.0f);
+        pointer.angle = (((int)std::lround([event rotation])) % 360 + 360) % 360;
+    }
+    self.cppCanvas->pointer(phase, pointer);
 }
 
-- (void)mouseDown:(NSEvent*)event { [self report:event phase:InputPhase::Began type:InputType::MouseButton1]; }
-- (void)mouseUp:(NSEvent*)event { [self report:event phase:InputPhase::Ended type:InputType::MouseButton1]; }
-- (void)rightMouseDown:(NSEvent*)event { [self report:event phase:InputPhase::Began type:InputType::MouseButton2]; }
-- (void)rightMouseUp:(NSEvent*)event { [self report:event phase:InputPhase::Ended type:InputType::MouseButton2]; }
+- (void)mouseDown:(NSEvent*)event { [self report:event phase:PointerPhase::Down button:PointerData::Button1]; }
+- (void)mouseUp:(NSEvent*)event { [self report:event phase:PointerPhase::Up button:PointerData::Button1]; }
+- (void)rightMouseDown:(NSEvent*)event { [self report:event phase:PointerPhase::Down button:PointerData::Button2]; }
+- (void)rightMouseUp:(NSEvent*)event { [self report:event phase:PointerPhase::Up button:PointerData::Button2]; }
 
-- (void)mouseMoved:(NSEvent*)event { [self report:event phase:InputPhase::Changed type:InputType::MouseMovement]; }
-- (void)mouseDragged:(NSEvent*)event { [self report:event phase:InputPhase::Changed type:InputType::MouseMovement]; }
-- (void)rightMouseDragged:(NSEvent*)event { [self report:event phase:InputPhase::Changed type:InputType::MouseMovement]; }
+// With the button held, and Button1 while none is
+- (void)mouseMoved:(NSEvent*)event { [self report:event phase:PointerPhase::Move button:PointerData::Button1]; }
+- (void)mouseDragged:(NSEvent*)event { [self report:event phase:PointerPhase::Move button:PointerData::Button1]; }
+- (void)rightMouseDragged:(NSEvent*)event { [self report:event phase:PointerPhase::Move button:PointerData::Button2]; }
 
 // A trackpad's scrolling goes on after the fingers lift, which isn't the user's input. The deltas are positive to
 // the left and up, the other way with natural scrolling, which turns them back to the way the wheel turned.

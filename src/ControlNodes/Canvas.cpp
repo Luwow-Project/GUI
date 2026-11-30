@@ -1,30 +1,48 @@
 #include "Canvas.h"
 #include "Handle.h"
-#include "ILuauHost.h"
 #include "Window.h"
 
 namespace Luwow::Gui::ControlNode {
 
 namespace {
 
-const char* inputTypeName(InputType type) {
-    switch (type) {
-        case InputType::MouseButton1: return "MouseButton1";
-        case InputType::MouseButton2: return "MouseButton2";
-        case InputType::MouseScrollWheel: return "MouseScrollWheel";
-        case InputType::MouseMovement: return "MouseMovement";
-        case InputType::Touch: return "Touch";
+const char* sourceName(PointerData::source source) {
+    switch (source) {
+        case PointerData::Button1: return "Button1";
+        case PointerData::Button2: return "Button2";
+        case PointerData::Button3: return "Button3";
     }
     return "";
 }
 
-const char* phaseEvent(InputPhase phase) {
+const char* phaseEvent(PointerPhase phase) {
     switch (phase) {
-        case InputPhase::Began: return "InputBegan";
-        case InputPhase::Changed: return "InputChanged";
-        case InputPhase::Ended: return "InputEnded";
+        case PointerPhase::Down: return "PointerDown";
+        case PointerPhase::Move: return "PointerMove";
+        case PointerPhase::Up: return "PointerUp";
     }
     return "";
+}
+
+// { source, position = { x, y }, pressure, angle }, without pressure and angle when the device doesn't report them
+void pushPointer(lua_State* L, const PointerData& pointer) {
+    lua_createtable(L, 0, 4);
+    lua_pushstring(L, sourceName(pointer.src));
+    lua_setfield(L, -2, "source");
+    lua_createtable(L, 0, 2);
+    lua_pushinteger(L, pointer.pos.x);
+    lua_setfield(L, -2, "x");
+    lua_pushinteger(L, pointer.pos.y);
+    lua_setfield(L, -2, "y");
+    lua_setfield(L, -2, "position");
+    if (pointer.pressure) {
+        lua_pushnumber(L, *pointer.pressure);
+        lua_setfield(L, -2, "pressure");
+    }
+    if (pointer.angle) {
+        lua_pushinteger(L, *pointer.angle);
+        lua_setfield(L, -2, "angle");
+    }
 }
 
 // The {x, y} or {width, height} argument
@@ -161,22 +179,14 @@ void Canvas::createNative(lua_State* L, Control* parent, size_t position) {
     native->shapes = &shapes;
     native->redraw();
 
-    // InputBegan, InputChanged or InputEnded, with the type and { x, y }
     std::weak_ptr<Control> weak = shared_from_this();
-    native->onInput = [weak](InputPhase phase, InputType type, int x, int y) {
+    native->onInput = [weak](PointerPhase phase, PointerData pointer) {
         std::shared_ptr<Control> control = weak.lock();
-        Luwow::Engine::ILuauHost* host = controlHost();
-        if (!control || !control->alive || !host) return;
-        if (!static_cast<Canvas&>(*control).properties.Enabled) return;
-        Luwow::Engine::StateLock lock(host);
-        lua_State* L = host->getMainState();
-        lua_pushstring(L, inputTypeName(type));
-        lua_createtable(L, 0, 2);
-        lua_pushinteger(L, x);
-        lua_setfield(L, -2, "x");
-        lua_pushinteger(L, y);
-        lua_setfield(L, -2, "y");
-        fireSignal(L, *control, phaseEvent(phase), 2);
+        if (!control || !static_cast<Canvas&>(*control).properties.Enabled) return;
+        fireFromNative(weak, phaseEvent(phase), [pointer](lua_State* L) {
+            pushPointer(L, pointer);
+            return 1;
+        });
     };
 }
 

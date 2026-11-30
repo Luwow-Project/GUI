@@ -60,9 +60,35 @@ RECT boundsOf(HDC dc, const CanvasShape& shape) {
     return bounds;
 }
 
-bool isTouch(WPARAM wParam) {
+// A mouse's, which reports no pressure or angle
+PointerData pointerAt(PointerData::source source, POINT point) {
+    return { .src = source, .pos = { .x = (int)point.x, .y = (int)point.y } };
+}
+
+// A touch's or a pen's, with its pressure and angle where the device reports them. Windows' pressure is from 0 to
+// 1024, and its angles are in degrees.
+bool pointerInfo(WPARAM wParam, POINT point, PointerData& pointer) {
+    UINT32 id = GET_POINTERID_WPARAM(wParam);
     POINTER_INPUT_TYPE type = PT_POINTER;
-    return GetPointerType(GET_POINTERID_WPARAM(wParam), &type) && type == PT_TOUCH;
+    if (!GetPointerType(id, &type)) return false;
+    pointer = pointerAt(PointerData::Button1, point);
+    if (type == PT_TOUCH) {
+        POINTER_TOUCH_INFO info = {};
+        if (GetPointerTouchInfo(id, &info)) {
+            if (info.touchMask & TOUCH_MASK_PRESSURE) pointer.pressure = std::clamp(info.pressure / 1024.0f, 0.0f, 1.0f);
+            if (info.touchMask & TOUCH_MASK_ORIENTATION) pointer.angle = (int)(info.orientation % 360);
+        }
+        return true;
+    }
+    if (type == PT_PEN) {
+        POINTER_PEN_INFO info = {};
+        if (GetPointerPenInfo(id, &info)) {
+            if (info.penMask & PEN_MASK_PRESSURE) pointer.pressure = std::clamp(info.pressure / 1024.0f, 0.0f, 1.0f);
+            if (info.penMask & PEN_MASK_ROTATION) pointer.angle = (int)(info.rotation % 360);
+        }
+        return true;
+    }
+    return false;
 }
 
 } // namespace
@@ -224,25 +250,26 @@ RECT Canvas::paintShape(HDC dc, const CanvasShape& shape) const {
     return bounds;
 }
 
-void Canvas::press(InputType type, POINT point) {
-    pressed[type == InputType::MouseButton2] = true;
+void Canvas::press(PointerData::source button, POINT point) {
+    pressed[button == PointerData::Button2] = true;
     if (GetForegroundWindow() == GetAncestor(hCanvas, GA_ROOT)) SetFocus(hCanvas);
     SetCapture(hCanvas);
-    input(InputPhase::Began, type, point.x, point.y);
+    input(PointerPhase::Down, pointerAt(button, point));
 }
 
-void Canvas::release(InputType type, POINT point) {
-    bool& isPressed = pressed[type == InputType::MouseButton2];
+void Canvas::release(PointerData::source button, POINT point) {
+    bool& isPressed = pressed[button == PointerData::Button2];
     if (!isPressed) return;
     isPressed = false;
     if (!pressed[0] && !pressed[1]) ReleaseCapture();
-    input(InputPhase::Ended, type, point.x, point.y);
+    input(PointerPhase::Up, pointerAt(button, point));
 }
 
+// With the button held, Button2 only when it's the right one alone, and Button1 while none is
 void Canvas::moved(POINT point) {
     if (point.x == lastMove.x && point.y == lastMove.y) return;
     lastMove = point;
-    input(InputPhase::Changed, InputType::MouseMovement, point.x, point.y);
+    input(PointerPhase::Move, pointerAt(pressed[1] && !pressed[0] ? PointerData::Button2 : PointerData::Button1, point));
 }
 
 void Canvas::captureLost() {
@@ -251,10 +278,10 @@ void Canvas::captureLost() {
     ScreenToClient(hCanvas, &point);
     bool ended[2] = { pressed[0], pressed[1] };
     pressed[0] = pressed[1] = false;
-    std::function<void(InputPhase, InputType, int, int)> handler = onInput;
+    std::function<void(PointerPhase, PointerData)> handler = onInput;
     if (!handler) return;
-    if (ended[0]) handler(InputPhase::Ended, InputType::MouseButton1, point.x, point.y);
-    if (ended[1]) handler(InputPhase::Ended, InputType::MouseButton2, point.x, point.y);
+    if (ended[0]) handler(PointerPhase::Up, pointerAt(PointerData::Button1, point));
+    if (ended[1]) handler(PointerPhase::Up, pointerAt(PointerData::Button2, point));
 }
 
 LRESULT CALLBACK Canvas::Proc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) {
@@ -287,16 +314,16 @@ LRESULT CALLBACK Canvas::Proc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lPa
             BitBlt((HDC)wParam, 0, 0, canvas->backingWidth, canvas->backingHeight, canvas->backing, 0, 0, SRCCOPY);
             return 0;
         case WM_LBUTTONDOWN:
-            canvas->press(InputType::MouseButton1, clientPoint(lParam));
+            canvas->press(PointerData::Button1, clientPoint(lParam));
             return 0;
         case WM_RBUTTONDOWN:
-            canvas->press(InputType::MouseButton2, clientPoint(lParam));
+            canvas->press(PointerData::Button2, clientPoint(lParam));
             return 0;
         case WM_LBUTTONUP:
-            canvas->release(InputType::MouseButton1, clientPoint(lParam));
+            canvas->release(PointerData::Button1, clientPoint(lParam));
             return 0;
         case WM_RBUTTONUP:
-            canvas->release(InputType::MouseButton2, clientPoint(lParam));
+            canvas->release(PointerData::Button2, clientPoint(lParam));
             return 0;
         case WM_MOUSEMOVE:
             canvas->moved(clientPoint(lParam));
@@ -311,14 +338,16 @@ LRESULT CALLBACK Canvas::Proc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lPa
             else canvas->scrolled(turn, 0);
             return 0;
         }
+        // Touches and pens are Button1, with their pressure and angle. Handling them keeps Windows from making mouse
+        // messages of them too. A pen moving over the canvas without touching it moves like the mouse.
         case WM_POINTERDOWN:
         case WM_POINTERUPDATE:
         case WM_POINTERUP: {
-            if (!isTouch(wParam)) break;
-            POINT point = screenToClient(hWnd, lParam);
-            InputPhase phase = message == WM_POINTERDOWN ? InputPhase::Began
-                : message == WM_POINTERUP ? InputPhase::Ended : InputPhase::Changed;
-            canvas->input(phase, InputType::Touch, point.x, point.y);
+            PointerData pointer;
+            if (!pointerInfo(wParam, screenToClient(hWnd, lParam), pointer)) break;
+            PointerPhase phase = message == WM_POINTERDOWN ? PointerPhase::Down
+                : message == WM_POINTERUP ? PointerPhase::Up : PointerPhase::Move;
+            canvas->input(phase, pointer);
             return 0;
         }
     }
