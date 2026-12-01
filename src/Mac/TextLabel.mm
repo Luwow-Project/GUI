@@ -26,6 +26,7 @@ TextLabel::TextLabel(const TextLabelDescriptor& descriptor, IControl* parent) {
         [contentView addSubview:label];
         nativeLabel = (__bridge_retained void*)label;
     }
+    fitView(nativeLabel);
 }
 
 TextLabel::~TextLabel() {
@@ -41,11 +42,13 @@ TextLabel::~TextLabel() {
 void TextLabel::setText(const std::string& text) {
     NSTextField* label = (__bridge NSTextField*)nativeLabel;
     [label setStringValue:[NSString stringWithUTF8String:text.c_str()]];
+    fitView(nativeLabel);
 }
 
 void TextLabel::setBounds(int left, int top, int width, int height) {
     NSTextField* label = (__bridge NSTextField*)nativeLabel;
     [label setFrame:NSMakeRect(left, top, width, height)];
+    fitView(nativeLabel);
 }
 
 } // namespace Luwow::Gui

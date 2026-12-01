@@ -44,6 +44,7 @@ Button::Button(const ButtonDescriptor& descriptor, IControl* parent) {
         nativeButton = (__bridge_retained void*)button;
         nativeTarget = (__bridge_retained void*)target;
     }
+    fitView(nativeButton);
 }
 
 Button::~Button() {
@@ -69,11 +70,13 @@ Button::~Button() {
 void Button::setCaption(const std::string& caption) {
     NSButton* button = (__bridge NSButton*)nativeButton;
     [button setTitle:[NSString stringWithUTF8String:caption.c_str()]];
+    fitView(nativeButton);
 }
 
 void Button::setBounds(int left, int top, int width, int height) {
     NSButton* button = (__bridge NSButton*)nativeButton;
     [button setFrame:NSMakeRect(left, top, width, height)];
+    fitView(nativeButton);
 }
 
 } // namespace Luwow::Gui

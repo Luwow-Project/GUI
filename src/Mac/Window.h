@@ -38,6 +38,9 @@ private:
 // The window of a control's parent, a window or a panel or split view in one, and the view its view is a subview of
 Window* windowOf(IControl* parent);
 void* contentViewOf(IControl* parent);
+// Keeps a button, text field, pop-up button or progress indicator at least the size its content needs, as GTK keeps a
+// widget at its minimum size
+void fitView(void* view);
 
 // The main loop's count of shown windows. Closing the last one ends the loop, and a window that's never
 // shown doesn't keep it running.

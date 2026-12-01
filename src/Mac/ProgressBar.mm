@@ -24,6 +24,7 @@ ProgressBar::ProgressBar(const ProgressBarDescriptor& descriptor, IControl* pare
         [contentView addSubview:bar];
         nativeView = (__bridge_retained void*)bar;
     }
+    fitView(nativeView);
     if (descriptor.Indeterminate) setIndeterminate(true);
 }
 
@@ -50,6 +51,7 @@ void ProgressBar::setIndeterminate(bool indeterminate) {
 
 void ProgressBar::setBounds(int left, int top, int width, int height) {
     [(__bridge NSView*)nativeView setFrame:NSMakeRect(left, top, width, height)];
+    fitView(nativeView);
 }
 
 } // namespace Luwow::Gui

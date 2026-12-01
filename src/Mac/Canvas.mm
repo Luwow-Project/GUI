@@ -108,7 +108,7 @@ using Luwow::Gui::PointerPhase;
 - (NSRect)paintShape:(const Luwow::Gui::CanvasShape&)shape {
     NSColor* color = [NSColor colorWithSRGBRed:shape.red / 255.0 green:shape.green / 255.0 blue:shape.blue / 255.0 alpha:1];
     NSRect rect = NSMakeRect(shape.x1, shape.y1, shape.x2 - shape.x1, shape.y2 - shape.y1);
-    NSRect bounds = NSInsetRect(NSStandardizeRect(rect), -1, -1);
+    NSRect bounds = NSInsetRect(CGRectStandardize(rect), -1, -1);
     NSRect clip = NSMakeRect(shape.clipLeft, shape.clipTop, shape.clipRight - shape.clipLeft, shape.clipBottom - shape.clipTop);
     [NSGraphicsContext saveGraphicsState];
     if (shape.clipped) NSRectClip(clip);

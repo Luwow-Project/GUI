@@ -52,6 +52,7 @@ TextBox::TextBox(const TextBoxDescriptor& descriptor, IControl* parent) {
         nativeField = (__bridge_retained void*)field;
         nativeDelegate = (__bridge_retained void*)delegate;
     }
+    fitView(nativeField);
 }
 
 TextBox::~TextBox() {
@@ -92,6 +93,7 @@ std::string TextBox::getText() const {
 void TextBox::setBounds(int left, int top, int width, int height) {
     NSTextField* field = (__bridge NSTextField*)nativeField;
     [field setFrame:NSMakeRect(left, top, width, height)];
+    fitView(nativeField);
 }
 
 void TextBox::textChanged() {

@@ -8,6 +8,9 @@
 #include <stdexcept>
 
 @implementation LuwowPanelView
+- (BOOL)isFlipped {
+    return YES;
+}
 @end
 
 namespace Luwow::Gui {

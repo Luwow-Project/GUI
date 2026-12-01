@@ -42,6 +42,7 @@ Checkbox::Checkbox(const CheckboxDescriptor& descriptor, IControl* parent) {
         nativeButton = (__bridge_retained void*)button;
         nativeTarget = (__bridge_retained void*)target;
     }
+    fitView(nativeButton);
 }
 
 Checkbox::~Checkbox() {
@@ -67,6 +68,7 @@ Checkbox::~Checkbox() {
 void Checkbox::setCaption(const std::string& caption) {
     NSButton* button = (__bridge NSButton*)nativeButton;
     [button setTitle:[NSString stringWithUTF8String:caption.c_str()]];
+    fitView(nativeButton);
 }
 
 void Checkbox::setChecked(bool checked) {
@@ -82,6 +84,7 @@ bool Checkbox::isChecked() const {
 void Checkbox::setBounds(int left, int top, int width, int height) {
     NSButton* button = (__bridge NSButton*)nativeButton;
     [button setFrame:NSMakeRect(left, top, width, height)];
+    fitView(nativeButton);
 }
 
 } // namespace Luwow::Gui

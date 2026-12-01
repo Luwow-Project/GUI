@@ -70,6 +70,7 @@ void Dropdown::setItems(const std::vector<std::string>& items) {
         NSString* title = [NSString stringWithUTF8String:item.c_str()];
         [[popUp menu] addItemWithTitle:title action:nil keyEquivalent:@""];
     }
+    fitView(nativePopUp);
 }
 
 void Dropdown::setSelected(int index) {
@@ -85,6 +86,7 @@ int Dropdown::getSelected() const {
 void Dropdown::setBounds(int left, int top, int width, int height) {
     NSPopUpButton* popUp = (__bridge NSPopUpButton*)nativePopUp;
     [popUp setFrame:NSMakeRect(left, top, width, height)];
+    fitView(nativePopUp);
 }
 
 } // namespace Luwow::Gui
