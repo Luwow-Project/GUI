@@ -179,9 +179,10 @@ export type RibbonTabDescriptor = {
 }
 
 --[=[
-	A titled native frame on a ribbon tab's page, holding controls laid out left to right in order at their Size. Their
-	Position isn't used, and one that isn't Visible takes no room. The group is as wide as they are, and as tall as the
-	page.
+	A titled native frame on a ribbon tab's page, holding controls laid out in columns from its left, in order, at their
+	Size. A column stacks up to Rows controls from its top, as a ribbon stacks its small buttons, and starts a new
+	column for a control that wouldn't fit below them. Rows is 1 by default, a column for each control. Their Position
+	isn't used, and one that isn't Visible takes no room. The group is as wide as its columns, and as tall as the page.
 ]=]
 export type RibbonGroupDescriptor = {
 	read Type: "RibbonGroup",
@@ -190,6 +191,7 @@ export type RibbonGroupDescriptor = {
 	read Parent: Control?,
 	read Order: number?,
 	read Title: string?,
+	read Rows: number?,
 	read Children: Children<ButtonDescriptor | TextLabelDescriptor | TextBoxDescriptor | DropdownDescriptor | CheckboxDescriptor | ProgressBarDescriptor>?,
 }
 
@@ -580,11 +582,14 @@ export type RibbonTab = Control & {
 }
 
 --[=[
-	A titled native frame on a ribbon tab's page, holding controls laid out left to right in order at their Size,
-	Positions unused. One that isn't Visible takes no room. It's as wide as they are, and as tall as the page.
+	A titled native frame on a ribbon tab's page, holding controls laid out in columns from its left, in order, at their
+	Size, Positions unused. A column stacks up to Rows controls from its top, a whole number, 1 or more, and starts a
+	new column for a control that wouldn't fit below them. One that isn't Visible takes no room. It's as wide as its
+	columns, and as tall as the page.
 ]=]
 export type RibbonGroup = Control & {
 	Title: string,
+	Rows: number,
 
 	--[=[
 		Adds a Button, TextLabel, TextBox, Dropdown, Checkbox or ProgressBar: a descriptor made into a new control, or

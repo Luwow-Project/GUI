@@ -69,8 +69,8 @@ public:
     void destroyNative() override { native.reset(); }
     // Its tab lays its groups out again, this one's width having changed
     void childrenChanged() override;
-    // Places its controls, returning its width
-    int arrange();
+    // Places its controls in a group that tall, returning its width
+    int arrange(int height);
 
     RibbonGroupDescriptor properties;
     std::unique_ptr<IPanel> native;

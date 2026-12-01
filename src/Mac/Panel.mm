@@ -5,6 +5,7 @@
 #include "SplitView.h"
 #include "Ribbon.h"
 #include "RibbonTab.h"
+#include <cmath>
 #include <stdexcept>
 
 @implementation LuwowPanelView
@@ -72,13 +73,22 @@ void Panel::setTitle(const std::string& title) {
 }
 
 void Panel::getContentInset(int& left, int& top, int& right, int& bottom) const {
-    LuwowPanelView* view = (__bridge LuwowPanelView*)nativeView;
-    NSRect bounds = [view.box frame];
-    NSRect content = [[view.box contentView] frame];
-    left = (int)(NSMinX(bounds) + NSMinX(content));
-    right = (int)(NSWidth([view bounds]) - NSMinX(bounds) - NSMaxX(content));
-    bottom = (int)NSMinY(content);
-    top = (int)(NSHeight(bounds) - NSMaxY(content));
+    @autoreleasepool {
+        NSBox* box = ((__bridge LuwowPanelView*)nativeView).box;
+        NSBox* measured = [[NSBox alloc] initWithFrame:NSZeroRect];
+        [measured setBoxType:[box boxType]];
+        [measured setTitle:[box title]];
+        [measured setTitlePosition:[box titlePosition]];
+        [measured setTitleFont:[box titleFont]];
+        [measured setContentViewMargins:[box contentViewMargins]];
+        NSRect content = NSMakeRect(0, 0, 100, 100);
+        [measured setFrameFromContentFrame:content];
+        NSRect frame = [measured frame];
+        left = (int)std::lround(NSMinX(content) - NSMinX(frame));
+        right = (int)std::lround(NSMaxX(frame) - NSMaxX(content));
+        bottom = (int)std::lround(NSMinY(content) - NSMinY(frame));
+        top = (int)std::lround(NSMaxY(frame) - NSMaxY(content));
+    }
 }
 
 void Panel::setBounds(int left, int top, int width, int height) {

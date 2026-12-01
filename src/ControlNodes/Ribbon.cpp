@@ -8,6 +8,7 @@
 #include "Handle.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace Luwow::Gui::ControlNode {
 
@@ -113,19 +114,42 @@ void RibbonTab::layout() {
     for (const std::shared_ptr<Control>& child : children) {
         auto& group = static_cast<RibbonGroup&>(*child);
         if (!group.native) continue;
-        int width = group.arrange();
-        group.native->setBounds(left, Gap, width, std::max(0, pageHeight - Gap * 2));
+        int height = std::max(0, pageHeight - Gap * 2);
+        int width = group.arrange(height);
+        group.native->setBounds(left, Gap, width, height);
         left += width + Gap;
     }
 }
 
 // RibbonGroup
 
+namespace {
+
+// How many controls are stacked in a column
+Property<RibbonGroup> rowsProperty() {
+    return {
+        "Rows", "a whole number, 1 or more", false,
+        [](lua_State* L, int index, RibbonGroupDescriptor& descriptor) {
+            if (lua_type(L, index) != LUA_TNUMBER) return false;
+            double rows = lua_tonumber(L, index);
+            if (!(rows >= 1 && rows <= 1e6) || rows != std::floor(rows)) return false;
+            descriptor.Rows = (int)rows;
+            return true;
+        },
+        [](lua_State* L, const RibbonGroupDescriptor& descriptor) { lua_pushinteger(L, descriptor.Rows); },
+        [](const RibbonGroupDescriptor& a, const RibbonGroupDescriptor& b) { return a.Rows == b.Rows; },
+        [](RibbonGroup&) {},
+    };
+}
+
+} // namespace
+
 const Properties<RibbonGroup>& RibbonGroup::GetProperties() {
     static const Properties<RibbonGroup> properties = {
         stringProperty<RibbonGroup, &RibbonGroupDescriptor::Title>("Title", [](RibbonGroup& group) {
             group.native->setTitle(group.properties.Title);
         }, false),
+        rowsProperty(),
     };
     return properties;
 }
@@ -160,23 +184,34 @@ void RibbonGroup::childrenChanged() {
     if (auto* tab = dynamic_cast<RibbonTab*>(parent)) tab->layout();
 }
 
-int RibbonGroup::arrange() {
+int RibbonGroup::arrange(int height) {
     int inset[4] = {};
     native->getContentInset(inset[0], inset[1], inset[2], inset[3]);
+    int top = inset[1] + Gap;
+    int bottom = height - inset[3] - Gap;
     int left = inset[0] + Gap;
-    bool placed = false;
+    int columnWidth = 0;
+    int inColumn = 0;
+    int y = top;
     for (const std::shared_ptr<Control>& child : children) {
         const DefaultDescriptor* state = child->defaultDescriptor();
         void* handle = nativeHandle(*child);
         if (!state || !handle || !state->Visible) continue;
-        int width = state->Width;
-        int height = state->Height;
-        if (width <= 0 || height <= 0) getNativeSize(handle, width, height);
-        setNativeBounds(handle, left, inset[1] + Gap, width, height);
-        left += width + Gap;
-        placed = true;
+        int controlWidth = state->Width;
+        int controlHeight = state->Height;
+        if (controlWidth <= 0 || controlHeight <= 0) getNativeSize(handle, controlWidth, controlHeight);
+        if (inColumn > 0 && (inColumn >= properties.Rows || y + controlHeight > bottom)) {
+            left += columnWidth + Gap;
+            columnWidth = 0;
+            inColumn = 0;
+            y = top;
+        }
+        setNativeBounds(handle, left, y, controlWidth, controlHeight);
+        y += controlHeight + Gap;
+        columnWidth = std::max(columnWidth, controlWidth);
+        ++inColumn;
     }
-    return placed ? left + inset[2] : EmptyGroupWidth;
+    return inColumn > 0 ? left + columnWidth + Gap + inset[2] : EmptyGroupWidth;
 }
 
 } // namespace Luwow::Gui::ControlNode

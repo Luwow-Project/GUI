@@ -89,6 +89,8 @@ struct RibbonTabDescriptor {
 // A titled group of controls on a ribbon's page, which the ribbon places and sizes
 struct RibbonGroupDescriptor {
     std::string Title;
+    // How many controls are stacked in a column
+    int Rows = 1;
 };
 
 struct ButtonDescriptor : DefaultDescriptor {
