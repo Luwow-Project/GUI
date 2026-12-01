@@ -142,6 +142,13 @@ Property<RibbonGroup> rowsProperty() {
     };
 }
 
+template <typename... Held>
+void place(Control& child, int left, int top, int width, int height) {
+    ([&] {
+        if (auto* control = dynamic_cast<Held*>(&child)) control->native->setBounds(left, top, width, height);
+    }(), ...);
+}
+
 } // namespace
 
 const Properties<RibbonGroup>& RibbonGroup::GetProperties() {
@@ -206,7 +213,7 @@ int RibbonGroup::arrange(int height) {
             inColumn = 0;
             y = top;
         }
-        setNativeBounds(handle, left, y, controlWidth, controlHeight);
+        place<Button, TextLabel, TextBox, Dropdown, Checkbox, ProgressBar>(*child, left, y, controlWidth, controlHeight);
         y += controlHeight + Gap;
         columnWidth = std::max(columnWidth, controlWidth);
         ++inColumn;
