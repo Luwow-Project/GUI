@@ -182,6 +182,7 @@ void GuiModule::startPlatform() {
     @autoreleasepool {
         [NSApplication sharedApplication];
         [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
+        showKeyWindowMenu();
         [NSApp finishLaunching];
     }
 }

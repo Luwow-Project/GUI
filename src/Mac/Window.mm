@@ -1,6 +1,7 @@
 #import <Cocoa/Cocoa.h>
 
 #include "Window.h"
+#include "MenuBar.h"
 #include <stdexcept>
 #include <string>
 #include "lua.h"
@@ -33,6 +34,11 @@
 - (void)windowDidResize:(NSNotification*)notification {
     (void)notification;
     if (self.owner) self.owner->boundsChanged();
+}
+
+- (void)windowDidBecomeKey:(NSNotification*)notification {
+    (void)notification;
+    Luwow::Gui::showKeyWindowMenu();
 }
 @end
 
@@ -106,6 +112,20 @@ void Window::willClose() {
     if (shown) {
         shown = false;
         windowClosed();
+    }
+}
+
+void Window::setMenu(void* menu) {
+    nativeMenu = menu;
+    showKeyWindowMenu();
+}
+
+void showKeyWindowMenu() {
+    @autoreleasepool {
+        id delegate = [[NSApp keyWindow] delegate];
+        Window* window = [delegate isKindOfClass:[LuwowWindowDelegate class]] ? ((LuwowWindowDelegate*)delegate).owner : nullptr;
+        NSMenu* menu = (__bridge NSMenu*)(window && window->getMenu() ? window->getMenu() : defaultMainMenu());
+        if ([NSApp mainMenu] != menu) [NSApp setMainMenu:menu];
     }
 }
 

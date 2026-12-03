@@ -7,42 +7,53 @@
 
 namespace Luwow::Gui {
 
+namespace {
+
+NSMenu* newMainMenu() {
+    NSMenu* mainMenu = [[NSMenu alloc] initWithTitle:@""];
+    NSMenuItem* appMenuItem = [[NSMenuItem alloc] init];
+    NSMenu* appMenu = [[NSMenu alloc] initWithTitle:@""];
+    NSString* appName = [[NSProcessInfo processInfo] processName];
+    NSMenuItem* quitItem = [[NSMenuItem alloc]
+        initWithTitle:[NSString stringWithFormat:@"Quit %@", appName]
+               action:@selector(terminate:)
+        keyEquivalent:@"q"];
+    [appMenu addItem:quitItem];
+    [appMenuItem setSubmenu:appMenu];
+    [mainMenu addItem:appMenuItem];
+    return mainMenu;
+}
+
+} // namespace
+
+void* defaultMainMenu() {
+    static void* mainMenu = [] {
+        @autoreleasepool {
+            return (__bridge_retained void*)newMainMenu();
+        }
+    }();
+    return mainMenu;
+}
+
 MenuBar::MenuBar(IWindow* parent) {
-    if (!dynamic_cast<Window*>(parent)) {
+    window = dynamic_cast<Window*>(parent);
+    if (!window) {
         throw std::runtime_error("Parent window is not a Window");
     }
 
     @autoreleasepool {
-        NSMenu* mainMenu = [[NSMenu alloc] initWithTitle:@""];
-
-        // Cocoa expects the first menu to be the application menu; its title is
-        // replaced with the process name. Provide a minimal Quit item so Cmd+Q works.
-        NSMenuItem* appMenuItem = [[NSMenuItem alloc] init];
-        NSMenu* appMenu = [[NSMenu alloc] initWithTitle:@""];
-        NSString* appName = [[NSProcessInfo processInfo] processName];
-        NSMenuItem* quitItem = [[NSMenuItem alloc]
-            initWithTitle:[NSString stringWithFormat:@"Quit %@", appName]
-                   action:@selector(terminate:)
-            keyEquivalent:@"q"];
-        [appMenu addItem:quitItem];
-        [appMenuItem setSubmenu:appMenu];
-        [mainMenu addItem:appMenuItem];
-
-        [NSApp setMainMenu:mainMenu];
-        nativeMainMenu = (__bridge_retained void*)mainMenu;
+        nativeMainMenu = (__bridge_retained void*)newMainMenu();
     }
+    window->setMenu(nativeMainMenu);
 }
 
+// The menu bar shows another menu before this one is released
 MenuBar::~MenuBar() {
     @autoreleasepool {
-        if (nativeMainMenu) {
-            if ([NSApp mainMenu] == (__bridge NSMenu*)nativeMainMenu) {
-                [NSApp setMainMenu:nil];
-            }
-            id menu = (__bridge_transfer id)nativeMainMenu;
-            nativeMainMenu = nullptr;
-            (void)menu;
-        }
+        if (window->getMenu() == nativeMainMenu) window->setMenu(nullptr);
+        id menu = (__bridge_transfer id)nativeMainMenu;
+        nativeMainMenu = nullptr;
+        (void)menu;
     }
 }
 

@@ -10,6 +10,7 @@ TextLabel::TextLabel(const TextLabelDescriptor& descriptor, IControl* parent) {
 
     label = Gtk::manage(new Gtk::Label(descriptor.Text));
     label->set_xalign(0.0f);
+    label->set_yalign(0.0f);
     if (descriptor.Width > 0 && descriptor.Height > 0) {
         label->set_size_request(descriptor.Width, descriptor.Height);
     }

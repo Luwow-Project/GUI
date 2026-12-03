@@ -26,12 +26,16 @@ public:
     }
     // The window is closing, by close() or the user
     void willClose();
+    // The main menu its MenuBar shows while it's key, nullptr for the default one
+    void setMenu(void* menu);
+    void* getMenu() const { return nativeMenu; }
 
 private:
     bool open = true;
     // Shown and not yet closed, one of the windows the run loop runs for
     bool shown = false;
     void* nativeWindow = nullptr;
+    void* nativeMenu = nullptr;
     void* nativeDelegate = nullptr;
 };
 
@@ -41,6 +45,8 @@ void* contentViewOf(IControl* parent);
 // Keeps a button, text field, pop-up button or progress indicator at least the size its content needs, as GTK keeps a
 // widget at its minimum size
 void fitView(void* view);
+// Shows the key window's menu in the menu bar, or the default one where it has no MenuBar or no window is key
+void showKeyWindowMenu();
 
 // The main loop's count of shown windows. Closing the last one ends the loop, and a window that's never
 // shown doesn't keep it running.
