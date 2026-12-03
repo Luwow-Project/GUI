@@ -45,7 +45,8 @@ void* contentViewOf(IControl* parent);
 // Keeps a button, text field, pop-up button or progress indicator at least the size its content needs, as GTK keeps a
 // widget at its minimum size
 void fitView(void* view);
-// Shows the key window's menu in the menu bar, or the default one where it has no MenuBar or no window is key
+// Shows the key window's menu in the menu bar, or else the frontmost open window's that has a MenuBar, or else the
+// default one
 void showKeyWindowMenu();
 
 // The main loop's count of shown windows. Closing the last one ends the loop, and a window that's never

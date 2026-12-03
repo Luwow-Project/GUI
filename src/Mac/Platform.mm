@@ -183,6 +183,11 @@ void GuiModule::startPlatform() {
         [NSApplication sharedApplication];
         [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
         showKeyWindowMenu();
+        [[NSNotificationCenter defaultCenter] addObserverForName:NSApplicationDidBecomeActiveNotification object:nil
+            queue:nil usingBlock:^(NSNotification* notification) {
+                (void)notification;
+                showKeyWindowMenu();
+            }];
         [NSApp finishLaunching];
     }
 }

@@ -24,6 +24,7 @@
 - (void)windowWillClose:(NSNotification*)notification {
     (void)notification;
     if (self.owner) self.owner->willClose();
+    Luwow::Gui::showKeyWindowMenu();
 }
 
 - (void)windowDidMove:(NSNotification*)notification {
@@ -105,6 +106,7 @@ void Window::show() {
         windowShown();
     }
     [w makeKeyAndOrderFront:nil];
+    showKeyWindowMenu();
 }
 
 void Window::willClose() {
@@ -122,9 +124,17 @@ void Window::setMenu(void* menu) {
 
 void showKeyWindowMenu() {
     @autoreleasepool {
-        id delegate = [[NSApp keyWindow] delegate];
-        Window* window = [delegate isKindOfClass:[LuwowWindowDelegate class]] ? ((LuwowWindowDelegate*)delegate).owner : nullptr;
-        NSMenu* menu = (__bridge NSMenu*)(window && window->getMenu() ? window->getMenu() : defaultMainMenu());
+        NSMutableArray<NSWindow*>* candidates = [NSMutableArray array];
+        if ([NSApp keyWindow]) [candidates addObject:[NSApp keyWindow]];
+        [candidates addObjectsFromArray:[NSApp orderedWindows]];
+        Window* chosen = nullptr;
+        for (NSWindow* w in candidates) {
+            id delegate = [w delegate];
+            if (![delegate isKindOfClass:[LuwowWindowDelegate class]]) continue;
+            Window* owner = ((LuwowWindowDelegate*)delegate).owner;
+            if (owner && owner->isOpen() && owner->getMenu()) { chosen = owner; break; }
+        }
+        NSMenu* menu = (__bridge NSMenu*)(chosen ? chosen->getMenu() : defaultMainMenu());
         if ([NSApp mainMenu] != menu) [NSApp setMainMenu:menu];
     }
 }
