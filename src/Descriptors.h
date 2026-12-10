@@ -135,9 +135,6 @@ struct ListViewDescriptor : DefaultDescriptor {
     std::vector<int> SelectedIndex;
 };
 
-// A surface other libraries draw on, which reports the inputs started on it
-struct CanvasDescriptor : DefaultDescriptor {};
-
 struct MenuBarDescriptor {};
 
 struct MenuDescriptor {

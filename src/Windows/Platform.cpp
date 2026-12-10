@@ -5,8 +5,6 @@
 
 #include <windows.h>
 #include <commctrl.h>
-#include <wincodec.h>
-#include <wrl/client.h>
 #include <map>
 
 namespace Luwow::Gui {
@@ -169,41 +167,6 @@ void getNativeSize(void* handle, int& width, int& height) {
     GetWindowRect((HWND)handle, &rect);
     width = rect.right - rect.left;
     height = rect.bottom - rect.top;
-}
-
-// Decoded by WIC, which reads PNG, JPEG, BMP, GIF and TIFF files
-bool decodeImage(const void* data, size_t size, CanvasImage& image) {
-    using Microsoft::WRL::ComPtr;
-    if (size == 0 || size > MAXDWORD) return false;
-    HRESULT initialized = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
-    bool decoded = false;
-    {
-        ComPtr<IWICImagingFactory> factory;
-        ComPtr<IWICStream> stream;
-        ComPtr<IWICBitmapDecoder> decoder;
-        ComPtr<IWICBitmapFrameDecode> frame;
-        ComPtr<IWICFormatConverter> converter;
-        UINT width = 0;
-        UINT height = 0;
-        decoded = SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, NULL, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory)))
-            && SUCCEEDED(factory->CreateStream(&stream))
-            && SUCCEEDED(stream->InitializeFromMemory((BYTE*)data, (DWORD)size))
-            && SUCCEEDED(factory->CreateDecoderFromStream(stream.Get(), NULL, WICDecodeMetadataCacheOnDemand, &decoder))
-            && SUCCEEDED(decoder->GetFrame(0, &frame))
-            && SUCCEEDED(factory->CreateFormatConverter(&converter))
-            && SUCCEEDED(converter->Initialize(frame.Get(), GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, NULL, 0, WICBitmapPaletteTypeCustom))
-            && SUCCEEDED(converter->GetSize(&width, &height))
-            && width > 0 && height > 0 && (UINT64)width * height * 4 <= MAXDWORD;
-        if (decoded) {
-            image.width = (int)width;
-            image.height = (int)height;
-            image.pixels.resize((size_t)width * height * 4);
-            decoded = SUCCEEDED(converter->CopyPixels(NULL, width * 4, (UINT)image.pixels.size(), image.pixels.data()));
-        }
-    }
-    // Left initialized when it already was some other way
-    if (SUCCEEDED(initialized)) CoUninitialize();
-    return decoded;
 }
 
 void quitMainLoop() {

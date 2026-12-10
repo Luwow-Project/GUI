@@ -6,7 +6,6 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -206,93 +205,6 @@ public:
     virtual void setBounds(int left, int top, int width, int height) = 0;
 };
 
-struct PointerData {
-    enum source {
-        Button1,
-        Button2,
-        Button3
-    } src;
-
-    struct position {
-        int x;
-        int y;
-    } pos;
-
-    // From 0 to 1, and from 0 to 359 degrees. Empty from a device that doesn't report it, such as a mouse.
-    std::optional<float> pressure;
-    std::optional<int> angle;
-};
-
-// Where an input is in its life on a canvas
-enum class PointerPhase {
-    Down,
-    Move,
-    Up
-};
-
-// A picture decoded for a canvas
-struct CanvasImage {
-    int width = 0;
-    int height = 0;
-    std::vector<unsigned char> pixels;
-};
-
-// Decodes the image file's data
-bool decodeImage(const void* data, size_t size, CanvasImage& image);
-
-// A shape drawn on a canvas, in pixels from its top left.
-struct CanvasShape {
-    enum class Kind { Line, Rect, FilledRect, Text, Image };
-    Kind kind = Kind::Line;
-    int x1 = 0;
-    int y1 = 0;
-    int x2 = 0;
-    int y2 = 0;
-    // 0 to 255
-    unsigned char red = 0;
-    unsigned char green = 0;
-    unsigned char blue = 0;
-    // In pixels, a line's and a rectangle's outline's
-    int thickness = 1;
-    std::string text;
-    // The text's height in pixels, 0 for the canvas's TextSize
-    int textSize = 0;
-    std::shared_ptr<const CanvasImage> image;
-    // Only what's within the clip rectangle, its left and top in and its right and bottom out, is drawn
-    bool clipped = false;
-    int clipLeft = 0;
-    int clipTop = 0;
-    int clipRight = 0;
-    int clipBottom = 0;
-};
-
-// A surface drawn on, with its shapes or by other libraries through its native handle.
-class ICanvas : public IControl {
-public:
-    virtual ~ICanvas() = default;
-    std::function<void(PointerPhase phase, PointerData pointerData)> onInput;
-    // What it draws, in order, which its control holds. nullptr for nothing.
-    const std::vector<CanvasShape>* shapes = nullptr;
-    virtual void setBounds(int left, int top, int width, int height) = 0;
-    virtual void redraw() = 0;
-    virtual void drawShape(const CanvasShape& shape) = 0;
-
-protected:
-    // The handler may remove the canvas, so it's called from a copy and nothing of the canvas is used after
-    void input(PointerPhase phase, PointerData pointerData) {
-        std::function<void(PointerPhase, PointerData)> handler = onInput;
-        if (handler) handler(phase, pointerData);
-    }
-    // A turn of the scroll wheel, which begins and ends at once. Each way is 1, -1 or 0 as onInput gives it.
-    void scrolled(int right, int up) {
-        std::function<void(PointerPhase, PointerData)> handler = onInput;
-        if (!handler) return;
-        PointerData data { .src = PointerData::source::Button3, .pos = PointerData::position { .x = right, .y = up } };
-        handler(PointerPhase::Down, data);
-        handler(PointerPhase::Up, data);
-    }
-};
-
 class IMenuItem : public ICommandControl {
 public:
     virtual ~IMenuItem() = default;
@@ -335,7 +247,6 @@ public:
     virtual IDropdown* createDropdown(const DropdownDescriptor& descriptor, IControl* parent) = 0;
     virtual ICheckbox* createCheckbox(const CheckboxDescriptor& descriptor, IControl* parent) = 0;
     virtual IListView* createListView(const ListViewDescriptor& descriptor, IControl* parent) = 0;
-    virtual ICanvas* createCanvas(const CanvasDescriptor& descriptor, IControl* parent) = 0;
     virtual IMenuBar* createMenuBar(IWindow* window) = 0;
     virtual IMenu* createMenu(const MenuDescriptor& descriptor) = 0;
     virtual IMenuItem* createMenuItem(const MenuItemDescriptor& descriptor, IWindow* window) = 0;

@@ -40,7 +40,7 @@ export type WindowDescriptor = {
 	read Title: string,
 	read Size: Vector?,
 	read Position: Vector?,
-	read Children: Children<ButtonDescriptor | TextLabelDescriptor | TextBoxDescriptor | TextAreaDescriptor | DropdownDescriptor | CheckboxDescriptor | ListViewDescriptor | CanvasDescriptor | PanelDescriptor | SplitViewDescriptor | ProgressBarDescriptor | RibbonDescriptor | MenuBarDescriptor>?,
+	read Children: Children<ButtonDescriptor | TextLabelDescriptor | TextBoxDescriptor | TextAreaDescriptor | DropdownDescriptor | CheckboxDescriptor | ListViewDescriptor | PanelDescriptor | SplitViewDescriptor | ProgressBarDescriptor | RibbonDescriptor | MenuBarDescriptor>?,
 }
 
 export type ButtonDescriptor = {
@@ -105,7 +105,7 @@ export type PanelDescriptor = {
 	read Position: Vector?,
 	read Visible: boolean?,
 	read Enabled: boolean?,
-	read Children: Children<ButtonDescriptor | TextLabelDescriptor | TextBoxDescriptor | TextAreaDescriptor | DropdownDescriptor | CheckboxDescriptor | ListViewDescriptor | CanvasDescriptor | PanelDescriptor | SplitViewDescriptor | ProgressBarDescriptor | RibbonDescriptor>?,
+	read Children: Children<ButtonDescriptor | TextLabelDescriptor | TextBoxDescriptor | TextAreaDescriptor | DropdownDescriptor | CheckboxDescriptor | ListViewDescriptor | PanelDescriptor | SplitViewDescriptor | ProgressBarDescriptor | RibbonDescriptor>?,
 }
 
 --[=[
@@ -261,47 +261,6 @@ export type ListViewDescriptor = {
 	read TextSize: number?,
 }
 
---[=[
-	A pointer on a Canvas. Its source is the mouse button, Button1 for the left one and for a touch or a pen, and
-	Button2 for the right one. The mouse moving with no button held is Button1 too. Button3 is the scroll wheel.
-
-	Its position is in pixels from the canvas's top left. For Button3 it's which way the wheel turned instead: x is 1
-	right and -1 left, y is 1 up and -1 down, and 0 the way it didn't turn.
-
-	Its pressure is from 0 to 1, and its angle from 0 to 359 degrees, both nil from a device that doesn't report them,
-	such as a mouse.
-]=]
-export type PointerData = {
-	source: string,
-	position: { x: number, y: number },
-	pressure: number?,
-	angle: number?,
-}
-
---[=[
-	A color's red, green and blue, each 0 to 255. `{ 255, 128, 0 }`
-]=]
-export type Color = { number }
-
-export type CanvasDescriptor = {
-	read Type: "Canvas",
-	read Name: string?,
-	-- The Window or Panel it's added to by gui.createComponent. Not in a Children table or add, which add it already.
-	read Parent: Control?,
-	read Order: number?,
-	read Size: Vector?,
-	read Position: Vector?,
-	read Visible: boolean?,
-	read Enabled: boolean?,
-	read TextSize: number?,
-	-- Connected to PointerDown
-	read PointerDown: ((pointerData: PointerData) -> ())?,
-	-- Connected to PointerMove
-	read PointerMove: ((pointerData: PointerData) -> ())?,
-	-- Connected to PointerUp
-	read PointerUp: ((pointerData: PointerData) -> ())?,
-}
-
 export type MenuItemDescriptor = {
 	read Type: "MenuItem",
 	read Name: string?,
@@ -380,7 +339,7 @@ export type Window = Control & {
 	read AbsoluteSize: Vector,
 
 	--[=[
-		Adds a Button, text control, Dropdown, Checkbox, ListView, Canvas, Panel, SplitView, ProgressBar, Ribbon or MenuBar: a descriptor made
+		Adds a Button, text control, Dropdown, Checkbox, ListView, Panel, SplitView, ProgressBar, Ribbon or MenuBar: a descriptor made
 		into a new control, its own Children too, or a detached control from gui.createComponent.
 
 		@param child The child's descriptor, or a detached control.
@@ -391,9 +350,9 @@ export type Window = Control & {
 	]=]
 	add: (
 		self: Window,
-		child: ButtonDescriptor | TextLabelDescriptor | TextBoxDescriptor | TextAreaDescriptor | DropdownDescriptor | CheckboxDescriptor | ListViewDescriptor | CanvasDescriptor | PanelDescriptor | SplitViewDescriptor | ProgressBarDescriptor | RibbonDescriptor | MenuBarDescriptor | Control,
+		child: ButtonDescriptor | TextLabelDescriptor | TextBoxDescriptor | TextAreaDescriptor | DropdownDescriptor | CheckboxDescriptor | ListViewDescriptor | PanelDescriptor | SplitViewDescriptor | ProgressBarDescriptor | RibbonDescriptor | MenuBarDescriptor | Control,
 		at: (number | Control)?
-	) -> Button | TextLabel | TextBox | TextArea | Dropdown | Checkbox | ListView | Canvas | Panel | SplitView | ProgressBar | Ribbon | MenuBar,
+	) -> Button | TextLabel | TextBox | TextArea | Dropdown | Checkbox | ListView | Panel | SplitView | ProgressBar | Ribbon | MenuBar,
 
 	--[=[
 		Takes a child and its children away. Their controls can't be used after.
@@ -431,8 +390,7 @@ export type DefaultControl = Control & {
 }
 
 --[=[
-	What every control with text has too. TextSize is the height of its text in pixels, 0 for the platform's, and a
-	Canvas's is that of what drawText draws.
+	What every control with text has too. TextSize is the height of its text in pixels, 0 for the platform's.
 ]=]
 export type DefaultTextControl = DefaultControl & {
 	TextSize: number,
@@ -466,7 +424,7 @@ export type Panel = DefaultControl & {
 	Title: string,
 
 	--[=[
-		Adds a Button, text control, Dropdown, Checkbox, ListView, Canvas, Panel, SplitView, ProgressBar or Ribbon: a descriptor made into a
+		Adds a Button, text control, Dropdown, Checkbox, ListView, Panel, SplitView, ProgressBar or Ribbon: a descriptor made into a
 		new control, its own Children too, or a detached control from gui.createComponent.
 
 		@param child The child's descriptor, or a detached control.
@@ -476,9 +434,9 @@ export type Panel = DefaultControl & {
 	]=]
 	add: (
 		self: Panel,
-		child: ButtonDescriptor | TextLabelDescriptor | TextBoxDescriptor | TextAreaDescriptor | DropdownDescriptor | CheckboxDescriptor | ListViewDescriptor | CanvasDescriptor | PanelDescriptor | SplitViewDescriptor | ProgressBarDescriptor | RibbonDescriptor | Control,
+		child: ButtonDescriptor | TextLabelDescriptor | TextBoxDescriptor | TextAreaDescriptor | DropdownDescriptor | CheckboxDescriptor | ListViewDescriptor | PanelDescriptor | SplitViewDescriptor | ProgressBarDescriptor | RibbonDescriptor | Control,
 		at: (number | Control)?
-	) -> Button | TextLabel | TextBox | TextArea | Dropdown | Checkbox | ListView | Canvas | Panel | SplitView | ProgressBar | Ribbon,
+	) -> Button | TextLabel | TextBox | TextArea | Dropdown | Checkbox | ListView | Panel | SplitView | ProgressBar | Ribbon,
 
 	--[=[
 		Takes a child and its children away. Their controls can't be used after.
@@ -646,74 +604,6 @@ export type ListView = DefaultTextControl & {
 	SelectedIndex: { number },
 }
 
---[=[
-	A surface drawn on with its methods, or by other libraries through its native handle. What's drawn stays, in the
-	order it was drawn, until clear. Each shape drawn is drawn over what's there, and only the part of the canvas it covers
-	is shown again. A mouse button, a touch or a pen pressed on it fires PointerDown, and its release fires PointerUp: a
-	mouse button's where it's released, even off the canvas. PointerMove fires when the mouse or a pen moves over the
-	canvas, or anywhere while a button pressed on it is held, and when a touch on it moves. A turn of the scroll wheel
-	fires PointerDown and PointerUp at once, as Button3, with the way it turned in place of where. While the canvas
-	isn't Enabled none of them fires.
-]=]
-export type Canvas = DefaultTextControl & {
-	read PointerDown: Signal<PointerData>,
-	read PointerMove: Signal<PointerData>,
-	read PointerUp: Signal<PointerData>,
-
-	--[=[
-		Draws a line.
-
-		@param from Where it starts, in pixels from the canvas's top left.
-		@param to Where it ends.
-		@param color Black when it's left out.
-		@param thickness In pixels, 1 when it's left out.
-	]=]
-	drawLine: (self: Canvas, from: Vector, to: Vector, color: Color?, thickness: number?) -> (),
-
-	--[=[
-		Draws a rectangle's 1 pixel outline, or fills it.
-
-		@param position Its top left, in pixels from the canvas's top left.
-		@param size Its width and height.
-		@param color Black when it's left out.
-		@param filled Whether it's filled, false when it's left out.
-	]=]
-	drawRect: (self: Canvas, position: Vector, size: Vector, color: Color?, filled: boolean?) -> (),
-
-	--[=[
-		Draws text in the platform's font.
-
-		@param text The text.
-		@param position Its top left, in pixels from the canvas's top left.
-		@param color Black when it's left out.
-		@param size Its height in pixels. The canvas's TextSize when it's left out or 0.
-	]=]
-	drawText: (self: Canvas, text: string, position: Vector, color: Color?, size: number?) -> (),
-
-	--[=[
-		Draws an image file's picture, such as a PNG's or a JPEG's, over what's drawn, its transparent parts too.
-
-		@param data The file's contents.
-		@param position Its top left, in pixels from the canvas's top left.
-		@param size Its width and height, each more than 0, stretching it. Its own when it's left out.
-	]=]
-	drawImage: (self: Canvas, data: buffer, position: Vector, size: Vector?) -> (),
-
-	--[=[
-		Cuts what's drawn after it off outside a rectangle, until it's set again. What's drawn before keeps its own.
-		With no arguments, nothing drawn after it is cut off.
-
-		@param position The rectangle's top left.
-		@param size Its width and height, 0 or more.
-	]=]
-	setClip: (self: Canvas, position: Vector?, size: Vector?) -> (),
-
-	--[=[
-		Takes away everything drawn, and the clip rectangle.
-	]=]
-	clear: (self: Canvas) -> (),
-}
-
 export type MenuBar = Control & {
 	--[=[
 		Adds a Menu: a descriptor made into a new control, its own Children too, or a detached Menu.
@@ -768,8 +658,8 @@ export type MenuItem = Control & {
 
 local gui = {}
 
-export type Descriptors = WindowDescriptor | ButtonDescriptor | TextLabelDescriptor | TextBoxDescriptor | TextAreaDescriptor | DropdownDescriptor | CheckboxDescriptor | ListViewDescriptor | CanvasDescriptor | PanelDescriptor | SplitViewDescriptor | ProgressBarDescriptor | RibbonDescriptor | RibbonTabDescriptor | RibbonGroupDescriptor | MenuBarDescriptor | MenuDescriptor | MenuItemDescriptor
-export type Controls = Window | Button | TextLabel | TextBox | TextArea | Dropdown | Checkbox | ListView | Canvas | Panel | SplitView | ProgressBar | Ribbon | RibbonTab | RibbonGroup | MenuBar | Menu | MenuItem
+export type Descriptors = WindowDescriptor | ButtonDescriptor | TextLabelDescriptor | TextBoxDescriptor | TextAreaDescriptor | DropdownDescriptor | CheckboxDescriptor | ListViewDescriptor | PanelDescriptor | SplitViewDescriptor | ProgressBarDescriptor | RibbonDescriptor | RibbonTabDescriptor | RibbonGroupDescriptor | MenuBarDescriptor | MenuDescriptor | MenuItemDescriptor
+export type Controls = Window | Button | TextLabel | TextBox | TextArea | Dropdown | Checkbox | ListView | Panel | SplitView | ProgressBar | Ribbon | RibbonTab | RibbonGroup | MenuBar | Menu | MenuItem
 
 type function createComponentType(descriptors: type, controls: type)
 	local finalType = {}

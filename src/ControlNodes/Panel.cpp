@@ -6,7 +6,6 @@
 #include "Dropdown.h"
 #include "Checkbox.h"
 #include "ListView.h"
-#include "Canvas.h"
 #include "SplitView.h"
 #include "ProgressBar.h"
 #include "Ribbon.h"
@@ -31,7 +30,6 @@ bool Panel::holds(const Control& child) {
         || dynamic_cast<const Dropdown*>(&child)
         || dynamic_cast<const Checkbox*>(&child)
         || dynamic_cast<const ListView*>(&child)
-        || dynamic_cast<const Canvas*>(&child)
         || dynamic_cast<const Panel*>(&child)
         || dynamic_cast<const SplitView*>(&child)
         || dynamic_cast<const ProgressBar*>(&child)

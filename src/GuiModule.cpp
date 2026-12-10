@@ -9,7 +9,6 @@
 #include "Dropdown.h"
 #include "Checkbox.h"
 #include "ListView.h"
-#include "Canvas.h"
 #include "Panel.h"
 #include "SplitView.h"
 #include "ProgressBar.h"
@@ -230,10 +229,6 @@ ICheckbox* GuiModule::createCheckbox(const CheckboxDescriptor& descriptor, ICont
 
 IListView* GuiModule::createListView(const ListViewDescriptor& descriptor, IControl* parent) {
     return new ListView(descriptor, parent);
-}
-
-ICanvas* GuiModule::createCanvas(const CanvasDescriptor& descriptor, IControl* parent) {
-    return new Canvas(descriptor, parent);
 }
 
 IMenuBar* GuiModule::createMenuBar(IWindow* window) {

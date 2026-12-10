@@ -148,28 +148,6 @@ void getNativeSize(void* handle, int& width, int& height) {
     height = (int)std::ceil(std::max(size.height, needed.height));
 }
 
-// Drawn into a bitmap of CanvasImage's format, which Core Graphics calls little-endian 32 bit, alpha first and
-// premultiplied
-bool decodeImage(const void* data, size_t size, CanvasImage& image) {
-    @autoreleasepool {
-        NSData* bytes = [NSData dataWithBytesNoCopy:const_cast<void*>(data) length:size freeWhenDone:NO];
-        NSBitmapImageRep* rep = [NSBitmapImageRep imageRepWithData:bytes];
-        CGImageRef decoded = [rep CGImage];
-        if (!decoded) return false;
-        image.width = (int)CGImageGetWidth(decoded);
-        image.height = (int)CGImageGetHeight(decoded);
-        image.pixels.assign((size_t)image.width * image.height * 4, 0);
-        CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-        CGContextRef context = CGBitmapContextCreate(image.pixels.data(), image.width, image.height, 8, image.width * 4, space,
-            kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
-        CGColorSpaceRelease(space);
-        if (!context) return false;
-        CGContextDrawImage(context, CGRectMake(0, 0, image.width, image.height), decoded);
-        CGContextRelease(context);
-        return true;
-    }
-}
-
 // stop: takes effect once an event is handled, so an empty one is posted for it
 void quitMainLoop() {
     [NSApp stop:nil];

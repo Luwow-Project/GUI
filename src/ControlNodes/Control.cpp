@@ -7,7 +7,6 @@
 #include "Dropdown.h"
 #include "Checkbox.h"
 #include "ListView.h"
-#include "Canvas.h"
 #include "Panel.h"
 #include "SplitView.h"
 #include "ProgressBar.h"
@@ -87,7 +86,6 @@ using AllControlTypes = ControlTypes<
     ControlNode::Dropdown,
     ControlNode::Checkbox,
     ControlNode::ListView,
-    ControlNode::Canvas,
     ControlNode::Panel,
     ControlNode::SplitView,
     ControlNode::ProgressBar,

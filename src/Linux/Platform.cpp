@@ -171,26 +171,6 @@ void getNativeSize(void* handle, int& width, int& height) {
     minimumSize(widget, width, height);
 }
 
-bool decodeImage(const void* data, size_t size, CanvasImage& image) {
-    GdkPixbufLoader* loader = gdk_pixbuf_loader_new();
-    bool written = gdk_pixbuf_loader_write(loader, static_cast<const guchar*>(data), size, nullptr);
-    bool closed = gdk_pixbuf_loader_close(loader, nullptr);
-    GdkPixbuf* pixbuf = written && closed ? gdk_pixbuf_loader_get_pixbuf(loader) : nullptr;
-    if (pixbuf) {
-        image.width = gdk_pixbuf_get_width(pixbuf);
-        image.height = gdk_pixbuf_get_height(pixbuf);
-        image.pixels.assign((size_t)image.width * image.height * 4, 0);
-        cairo_surface_t* surface = cairo_image_surface_create_for_data(image.pixels.data(), CAIRO_FORMAT_ARGB32, image.width, image.height, image.width * 4);
-        cairo_t* cairo = cairo_create(surface);
-        gdk_cairo_set_source_pixbuf(cairo, pixbuf, 0, 0);
-        cairo_paint(cairo);
-        cairo_destroy(cairo);
-        cairo_surface_destroy(surface);
-    }
-    g_object_unref(loader);
-    return pixbuf != nullptr;
-}
-
 // Ends the loop, including when a modal file dialog runs its own loop inside it. quit() ends only the
 // innermost loop, so an idle callback ends each outer one in turn.
 void quitMainLoop() {

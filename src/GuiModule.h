@@ -40,7 +40,6 @@ public:
     IDropdown* createDropdown(const DropdownDescriptor& descriptor, IControl* parent) override;
     ICheckbox* createCheckbox(const CheckboxDescriptor& descriptor, IControl* parent) override;
     IListView* createListView(const ListViewDescriptor& descriptor, IControl* parent) override;
-    ICanvas* createCanvas(const CanvasDescriptor& descriptor, IControl* parent) override;
     IMenuBar* createMenuBar(IWindow* window) override;
     IMenu* createMenu(const MenuDescriptor& descriptor) override;
     IMenuItem* createMenuItem(const MenuItemDescriptor& descriptor, IWindow* window) override;
