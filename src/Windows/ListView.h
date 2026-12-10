@@ -24,8 +24,8 @@ public:
 
 private:
     Window* window = nullptr;
-    uint16_t id = 0;
     HWND hTree = nullptr;
+    uint16_t id = 0;
     bool updating = false;
 };
 

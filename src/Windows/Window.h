@@ -33,9 +33,9 @@ public:
     HWND getHWND() const { return hWnd; };
 
 private:
-    uint16_t nextControlId = 1;
     std::unordered_map<uint16_t, IControl*> controls;
     HWND hWnd;
+    uint16_t nextControlId = 1;
     // Shown and not yet destroyed, one of the windows the message loop runs for
     bool shown = false;
 };
