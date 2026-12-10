@@ -9,7 +9,7 @@ namespace Luwow::Gui::ControlNode {
 class TextLabel : public Control {
 public:
     static constexpr const char* TypeName = "TextLabel";
-    static const Properties<TextLabel>& GetProperties();
+    static const std::vector<Property<TextLabel>>& GetProperties();
 
     using Control::Control;
     const char* typeName() const override { return TypeName; }

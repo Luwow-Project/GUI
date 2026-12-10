@@ -67,8 +67,8 @@ void colorArg(lua_State* L, int index, CanvasShape& shape) {
 
 } // namespace
 
-const Properties<Canvas>& Canvas::GetProperties() {
-    static const Properties<Canvas> properties = withDefaultTextProperties<Canvas>({});
+const std::vector<Property<Canvas>>& Canvas::GetProperties() {
+    static const std::vector<Property<Canvas>> properties = withDefaultTextProperties<Canvas>({});
     return properties;
 }
 

@@ -30,8 +30,8 @@ Property<SplitView> orientationProperty() {
 
 } // namespace
 
-const Properties<SplitView>& SplitView::GetProperties() {
-    static const Properties<SplitView> properties = withDefaultProperties<SplitView>({
+const std::vector<Property<SplitView>>& SplitView::GetProperties() {
+    static const std::vector<Property<SplitView>> properties = withDefaultProperties<SplitView>({
         orientationProperty(),
         countProperty<SplitView, &SplitViewDescriptor::DividerPosition>("DividerPosition", [](SplitView& split) {
             split.native->setPosition(split.properties.DividerPosition);

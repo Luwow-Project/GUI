@@ -4,8 +4,8 @@
 
 namespace Luwow::Gui::ControlNode {
 
-const Properties<TextLabel>& TextLabel::GetProperties() {
-    static const Properties<TextLabel> properties = withDefaultTextProperties<TextLabel>({
+const std::vector<Property<TextLabel>>& TextLabel::GetProperties() {
+    static const std::vector<Property<TextLabel>> properties = withDefaultTextProperties<TextLabel>({
         stringProperty<TextLabel, &TextLabelDescriptor::Text>("Text", [](TextLabel& label) {
             label.native->setText(label.properties.Text);
         }),

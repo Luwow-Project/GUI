@@ -15,10 +15,12 @@ void applyItems(Dropdown& dropdown) {
     applySelected(dropdown);
 }
 
-// Items, a list of strings. An item selected past the new list's end is no longer selected.
+// Items, a list of strings.
 Property<Dropdown> itemsProperty() {
     return {
-        "Items", "a list of strings", false,
+        "Items", 
+        "a list of strings", 
+        false,
         [](lua_State* L, int index, DropdownDescriptor& descriptor) {
             if (!lua_istable(L, index)) return false;
             std::vector<std::string> items;
@@ -42,15 +44,16 @@ Property<Dropdown> itemsProperty() {
             }
         },
         [](const DropdownDescriptor& a, const DropdownDescriptor& b) { return a.Items == b.Items; },
-        applyItems,
+        applyItems
     };
 }
 
-// SelectedIndex, the 1-based position of the item selected, 0 for none. Items comes before it, so a descriptor's
-// is checked against its own Items.
+// SelectedIndex, the 1-based position of the item selected, 0 for none. 
 Property<Dropdown> selectedIndexProperty() {
     return {
-        "SelectedIndex", "an item's position, or 0 for none", false,
+        "SelectedIndex", 
+        "an item's position, or 0 for none", 
+        false,
         [](lua_State* L, int index, DropdownDescriptor& descriptor) {
             if (!lua_isnumber(L, index)) return false;
             double value = lua_tonumber(L, index);
@@ -60,14 +63,14 @@ Property<Dropdown> selectedIndexProperty() {
         },
         [](lua_State* L, const DropdownDescriptor& descriptor) { lua_pushinteger(L, descriptor.SelectedIndex); },
         [](const DropdownDescriptor& a, const DropdownDescriptor& b) { return a.SelectedIndex == b.SelectedIndex; },
-        applySelected,
+        applySelected
     };
 }
 
 } // namespace
 
-const Properties<Dropdown>& Dropdown::GetProperties() {
-    static const Properties<Dropdown> properties = withDefaultTextProperties<Dropdown>({
+const std::vector<Property<Dropdown>>& Dropdown::GetProperties() {
+    static const std::vector<Property<Dropdown>> properties = withDefaultTextProperties<Dropdown>({
         itemsProperty(),
         selectedIndexProperty(),
     });

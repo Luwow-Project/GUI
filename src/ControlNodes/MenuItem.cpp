@@ -5,8 +5,8 @@
 
 namespace Luwow::Gui::ControlNode {
 
-const Properties<MenuItem>& MenuItem::GetProperties() {
-    static const Properties<MenuItem> properties = {
+const std::vector<Property<MenuItem>>& MenuItem::GetProperties() {
+    static const std::vector<Property<MenuItem>> properties = {
         stringProperty<MenuItem, &MenuItemDescriptor::Title>("Title", [](MenuItem& item) {
             item.native->setTitle(item.properties.Title);
         }),
@@ -25,6 +25,7 @@ void MenuItem::readProperties(lua_State* L, int index) {
 void MenuItem::createNative(lua_State* L, Control* parent, size_t position) {
     (void)L;
     native.reset(module->createMenuItem(properties, Window::containing(*parent)));
+    native->onCommand = eventHandler(*this, "OnSelected");
     static_cast<Menu*>(parent)->native->insertItem(position, native.get());
 }
 

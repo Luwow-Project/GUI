@@ -4,8 +4,8 @@
 
 namespace Luwow::Gui::ControlNode {
 
-const Properties<TextBox>& TextBox::GetProperties() {
-    static const Properties<TextBox> properties = withDefaultTextProperties<TextBox>({
+const std::vector<Property<TextBox>>& TextBox::GetProperties() {
+    static const std::vector<Property<TextBox>> properties = withDefaultTextProperties<TextBox>({
         stringProperty<TextBox, &TextBoxDescriptor::Text>("Text", [](TextBox& textBox) {
             textBox.native->setText(textBox.properties.Text);
         }, false),

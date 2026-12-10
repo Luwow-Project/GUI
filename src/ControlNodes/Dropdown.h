@@ -9,7 +9,7 @@ namespace Luwow::Gui::ControlNode {
 class Dropdown : public Control {
 public:
     static constexpr const char* TypeName = "Dropdown";
-    static const Properties<Dropdown>& GetProperties();
+    static const std::vector<Property<Dropdown>>& GetProperties();
 
     using Control::Control;
     const char* typeName() const override { return TypeName; }

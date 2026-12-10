@@ -5,8 +5,8 @@
 
 namespace Luwow::Gui::ControlNode {
 
-const Properties<Menu>& Menu::GetProperties() {
-    static const Properties<Menu> properties = {
+const std::vector<Property<Menu>>& Menu::GetProperties() {
+    static const std::vector<Property<Menu>> properties = {
         stringProperty<Menu, &MenuDescriptor::Title>("Title", [](Menu& menu) {
             menu.native->setTitle(menu.properties.Title);
         }),

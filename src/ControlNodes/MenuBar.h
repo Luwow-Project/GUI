@@ -9,7 +9,7 @@ namespace Luwow::Gui::ControlNode {
 class MenuBar : public Control {
 public:
     static constexpr const char* TypeName = "MenuBar";
-    static const Properties<MenuBar>& GetProperties();
+    static const std::vector<Property<MenuBar>>& GetProperties();
 
     using Control::Control;
     const char* typeName() const override { return TypeName; }

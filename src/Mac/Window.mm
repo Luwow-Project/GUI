@@ -114,6 +114,7 @@ void Window::willClose() {
     if (shown) {
         shown = false;
         windowClosed();
+        if (onClose) onClose();
     }
 }
 

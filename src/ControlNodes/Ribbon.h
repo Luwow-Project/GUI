@@ -9,7 +9,7 @@ namespace Luwow::Gui::ControlNode {
 class Ribbon : public Control {
 public:
     static constexpr const char* TypeName = "Ribbon";
-    static const Properties<Ribbon>& GetProperties();
+    static const std::vector<Property<Ribbon>>& GetProperties();
 
     using Control::Control;
     const char* typeName() const override { return TypeName; }
@@ -32,7 +32,7 @@ public:
 class RibbonTab : public Control {
 public:
     static constexpr const char* TypeName = "RibbonTab";
-    static const Properties<RibbonTab>& GetProperties();
+    static const std::vector<Property<RibbonTab>>& GetProperties();
 
     using Control::Control;
     const char* typeName() const override { return TypeName; }
@@ -55,7 +55,7 @@ public:
 class RibbonGroup : public Control {
 public:
     static constexpr const char* TypeName = "RibbonGroup";
-    static const Properties<RibbonGroup>& GetProperties();
+    static const std::vector<Property<RibbonGroup>>& GetProperties();
     // Whether child is a control a group holds
     static bool holds(const Control& child);
 

@@ -4,8 +4,8 @@
 
 namespace Luwow::Gui::ControlNode {
 
-const Properties<TextArea>& TextArea::GetProperties() {
-    static const Properties<TextArea> properties = withDefaultTextProperties<TextArea>({
+const std::vector<Property<TextArea>>& TextArea::GetProperties() {
+    static const std::vector<Property<TextArea>> properties = withDefaultTextProperties<TextArea>({
         stringProperty<TextArea, &TextAreaDescriptor::Text>("Text", [](TextArea& textArea) {
             textArea.native->setText(textArea.properties.Text);
         }, false),

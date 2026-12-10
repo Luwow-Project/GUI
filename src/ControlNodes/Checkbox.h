@@ -9,7 +9,7 @@ namespace Luwow::Gui::ControlNode {
 class Checkbox : public Control {
 public:
     static constexpr const char* TypeName = "Checkbox";
-    static const Properties<Checkbox>& GetProperties();
+    static const std::vector<Property<Checkbox>>& GetProperties();
 
     using Control::Control;
     const char* typeName() const override { return TypeName; }

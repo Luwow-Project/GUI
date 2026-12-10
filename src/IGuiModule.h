@@ -58,8 +58,8 @@ public:
 class IWindow : public IControl {
 public:
     virtual ~IWindow() = default;
-    // Runs on the main thread when the window is moved or resized, by the user or by setBounds
     std::function<void()> onBoundsChanged;
+    std::function<void()> onClose;
 
     virtual void show() = 0;
     virtual void close() = 0;

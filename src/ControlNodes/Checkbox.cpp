@@ -4,8 +4,8 @@
 
 namespace Luwow::Gui::ControlNode {
 
-const Properties<Checkbox>& Checkbox::GetProperties() {
-    static const Properties<Checkbox> properties = withDefaultTextProperties<Checkbox>({
+const std::vector<Property<Checkbox>>& Checkbox::GetProperties() {
+    static const std::vector<Property<Checkbox>> properties = withDefaultTextProperties<Checkbox>({
         stringProperty<Checkbox, &CheckboxDescriptor::Caption>("Caption", [](Checkbox& checkbox) {
             checkbox.native->setCaption(checkbox.properties.Caption);
         }),

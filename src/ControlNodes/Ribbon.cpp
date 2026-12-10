@@ -23,8 +23,8 @@ constexpr int EmptyGroupWidth = 60;
 
 // Ribbon
 
-const Properties<Ribbon>& Ribbon::GetProperties() {
-    static const Properties<Ribbon> properties = withDefaultProperties<Ribbon>({
+const std::vector<Property<Ribbon>>& Ribbon::GetProperties() {
+    static const std::vector<Property<Ribbon>> properties = withDefaultProperties<Ribbon>({
         countProperty<Ribbon, &RibbonDescriptor::SelectedTab>("SelectedTab", [](Ribbon& ribbon) {
             ribbon.native->setSelected(ribbon.properties.SelectedTab - 1);
         }),
@@ -69,8 +69,8 @@ void Ribbon::childrenChanged() {
 
 // RibbonTab
 
-const Properties<RibbonTab>& RibbonTab::GetProperties() {
-    static const Properties<RibbonTab> properties = {
+const std::vector<Property<RibbonTab>>& RibbonTab::GetProperties() {
+    static const std::vector<Property<RibbonTab>> properties = {
         stringProperty<RibbonTab, &RibbonTabDescriptor::Title>("Title", [](RibbonTab& tab) {
             tab.native->setTitle(tab.properties.Title);
         }, false),
@@ -151,8 +151,8 @@ void place(Control& child, int left, int top, int width, int height) {
 
 } // namespace
 
-const Properties<RibbonGroup>& RibbonGroup::GetProperties() {
-    static const Properties<RibbonGroup> properties = {
+const std::vector<Property<RibbonGroup>>& RibbonGroup::GetProperties() {
+    static const std::vector<Property<RibbonGroup>> properties = {
         stringProperty<RibbonGroup, &RibbonGroupDescriptor::Title>("Title", [](RibbonGroup& group) {
             group.native->setTitle(group.properties.Title);
         }, false),

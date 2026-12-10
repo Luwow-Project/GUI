@@ -5,8 +5,8 @@
 
 namespace Luwow::Gui::ControlNode {
 
-const Properties<MenuBar>& MenuBar::GetProperties() {
-    static const Properties<MenuBar> properties;
+const std::vector<Property<MenuBar>>& MenuBar::GetProperties() {
+    static const std::vector<Property<MenuBar>> properties;
     return properties;
 }
 

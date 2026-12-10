@@ -119,8 +119,8 @@ Property<ListView> selectedIndexProperty() {
 
 } // namespace
 
-const Properties<ListView>& ListView::GetProperties() {
-    static const Properties<ListView> properties = withDefaultTextProperties<ListView>({
+const std::vector<Property<ListView>>& ListView::GetProperties() {
+    static const std::vector<Property<ListView>> properties = withDefaultTextProperties<ListView>({
         itemsProperty(),
         selectedIndexProperty(),
     });

@@ -16,8 +16,8 @@ std::vector<std::shared_ptr<Control>>& windows() {
 
 } // namespace
 
-const Properties<Window>& Window::GetProperties() {
-    static const Properties<Window> properties = {
+const std::vector<Property<Window>>& Window::GetProperties() {
+    static const std::vector<Property<Window>> properties = {
         stringProperty<Window, &WindowDescriptor::Title>("Title", [](Window& window) {
             window.native->setTitle(window.properties.Title);
         }),
@@ -102,6 +102,7 @@ void Window::createNative(lua_State* L, Control* parent, size_t position) {
         Luwow::Engine::StateLock lock(host);
         window.sync(host->getMainState());
     };
+    native->onClose = eventHandler(*this, "OnClose");
 }
 
 // The setters start from the bounds the window has now, so the other of Size and Position stays where

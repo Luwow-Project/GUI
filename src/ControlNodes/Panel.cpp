@@ -14,8 +14,8 @@
 
 namespace Luwow::Gui::ControlNode {
 
-const Properties<Panel>& Panel::GetProperties() {
-    static const Properties<Panel> properties = withDefaultProperties<Panel>({
+const std::vector<Property<Panel>>& Panel::GetProperties() {
+    static const std::vector<Property<Panel>> properties = withDefaultProperties<Panel>({
         stringProperty<Panel, &PanelDescriptor::Title>("Title", [](Panel& panel) {
             panel.native->setTitle(panel.properties.Title);
         }, false),

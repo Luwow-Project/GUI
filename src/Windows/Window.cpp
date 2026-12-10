@@ -63,6 +63,7 @@ void Window::destroyed() {
     if (shown) {
         shown = false;
         windowClosed();
+        if (onClose) onClose();
     }
 }
 

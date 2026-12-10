@@ -192,12 +192,6 @@ void createNatives(lua_State* L, Control& control, size_t position) {
         if (state->TextSize > 0) setNativeTextSize(handle, state->TextSize);
         watchAbsoluteSize(control, handle);
     }
-    if (const char* event = control.commandEvent()) {
-        std::weak_ptr<Control> weak = control.shared_from_this();
-        control.commandControl()->onCommand = [weak, event] {
-            fireFromNative(weak, event, [](lua_State*) { return 0; });
-        };
-    }
     for (size_t i = 0; i < control.children.size(); ++i) {
         createNatives(L, *control.children[i], i);
     }
@@ -319,6 +313,13 @@ std::function<void()> syncHandler(Control& control) {
         if (!control || !control->alive || !luauHost) return;
         Luwow::Engine::StateLock lock(luauHost);
         control->sync(luauHost->getMainState());
+    };
+}
+
+std::function<void()> eventHandler(Control& control, const char* event) {
+    std::weak_ptr<Control> weak = control.shared_from_this();
+    return [weak, event] {
+        fireFromNative(weak, event, [](lua_State*) { return 0; });
     };
 }
 
@@ -448,11 +449,6 @@ void pushControl(lua_State* L, const std::shared_ptr<Control>& control) {
 
 std::shared_ptr<Control> controlArg(lua_State* L, int index) {
     return AllControlTypes::fromHandle(L, index);
-}
-
-std::vector<const char*> Control::events() const {
-    if (const char* event = commandEvent()) return { event };
-    return {};
 }
 
 std::string Control::refuseChild(const Control& child) const {

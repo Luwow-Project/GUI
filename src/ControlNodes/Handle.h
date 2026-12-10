@@ -55,10 +55,10 @@ public:
         const Property<N>& property = find(L);
         if (control.native) control.sync(L);
         typename Property<N>::Descriptor before = control.properties;
-        if (!property.read(L, 3, control.properties)) {
+        if (!property.set(L, 3, control.properties)) {
             luaL_error(L, "%s's %s must be %s, got %s", Name, property.name, property.expected, describeValue(L, 3).c_str());
         }
-        if (property.same(before, control.properties)) return 0;
+        if (property.equal(before, control.properties)) return 0;
         if (control.native) {
             control.applying = true;
             try {
@@ -179,7 +179,7 @@ public:
             { "Parent", &Handle::getParent, nullptr },
         };
         for (const Property<N>& property : N::GetProperties()) {
-            properties.push_back({ property.name, &Handle::getProperty, property.read ? &Handle::setProperty : nullptr });
+            properties.push_back({ property.name, &Handle::getProperty, property.set ? &Handle::setProperty : nullptr });
         }
 
         // Read from the native control, whose resizes fire its Changed signal

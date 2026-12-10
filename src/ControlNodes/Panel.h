@@ -9,7 +9,7 @@ namespace Luwow::Gui::ControlNode {
 class Panel : public Control {
 public:
     static constexpr const char* TypeName = "Panel";
-    static const Properties<Panel>& GetProperties();
+    static const std::vector<Property<Panel>>& GetProperties();
     // Whether child is a control a panel or a window holds
     static bool holds(const Control& child);
 

@@ -12,7 +12,7 @@ namespace Luwow::Gui::ControlNode {
 class Canvas : public Control {
 public:
     static constexpr const char* TypeName = "Canvas";
-    static const Properties<Canvas>& GetProperties();
+    static const std::vector<Property<Canvas>>& GetProperties();
 
     template <typename H>
     static std::vector<typename H::MethodDef> Methods() {

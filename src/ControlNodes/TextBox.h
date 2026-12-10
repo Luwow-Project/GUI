@@ -9,7 +9,7 @@ namespace Luwow::Gui::ControlNode {
 class TextBox : public Control {
 public:
     static constexpr const char* TypeName = "TextBox";
-    static const Properties<TextBox>& GetProperties();
+    static const std::vector<Property<TextBox>>& GetProperties();
 
     using Control::Control;
     const char* typeName() const override { return TypeName; }

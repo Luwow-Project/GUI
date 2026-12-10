@@ -9,7 +9,7 @@ namespace Luwow::Gui::ControlNode {
 class ProgressBar : public Control {
 public:
     static constexpr const char* TypeName = "ProgressBar";
-    static const Properties<ProgressBar>& GetProperties();
+    static const std::vector<Property<ProgressBar>>& GetProperties();
 
     using Control::Control;
     const char* typeName() const override { return TypeName; }

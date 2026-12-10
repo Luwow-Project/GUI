@@ -62,6 +62,7 @@ void Window::markClosed() {
     if (shown) {
         shown = false;
         windowClosed();
+        if (onClose) onClose();
     }
 }
 

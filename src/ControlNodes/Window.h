@@ -5,11 +5,11 @@
 
 namespace Luwow::Gui::ControlNode {
 
-// A window, the root of a tree, with buttons, text controls, dropdowns, check boxes and a menu bar as its children
+// A window, the root of a tree
 class Window : public Control {
 public:
     static constexpr const char* TypeName = "Window";
-    static const Properties<Window>& GetProperties();
+    static const std::vector<Property<Window>>& GetProperties();
 
     template <typename H>
     static std::vector<typename H::MethodDef> Methods() {
@@ -34,6 +34,7 @@ public:
     void createNative(lua_State* L, Control* parent, size_t position) override;
     void destroyNative() override { native.reset(); }
     void sync(lua_State* L) override;
+    std::vector<const char*> events() const override { return { "OnClose" }; }
 
     WindowDescriptor properties;
     std::unique_ptr<IWindow> native;

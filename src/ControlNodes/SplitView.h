@@ -10,7 +10,7 @@ namespace Luwow::Gui::ControlNode {
 class SplitView : public Control {
 public:
     static constexpr const char* TypeName = "SplitView";
-    static const Properties<SplitView>& GetProperties();
+    static const std::vector<Property<SplitView>>& GetProperties();
 
     using Control::Control;
     const char* typeName() const override { return TypeName; }

@@ -49,11 +49,8 @@ public:
     virtual bool acceptsChild(const Control& child) const { (void)child; return false; }
     // Why child can't be added to the control, empty when it can
     virtual std::string refuseChild(const Control& child) const;
-    // The event the control fires when the user activates its native control, and the native control. None by default.
-    virtual const char* commandEvent() const { return nullptr; }
-    virtual ICommandControl* commandControl() { return nullptr; }
-    // Every event the control fires
-    virtual std::vector<const char*> events() const;
+    // Every event the control fires. None by default.
+    virtual std::vector<const char*> events() const { return {}; }
     // The bounds and state of a control in a window, which its native control is made with.
     virtual const DefaultDescriptor* defaultDescriptor() const { return nullptr; }
 
@@ -77,6 +74,8 @@ Luwow::Engine::ILuauHost* controlHost();
 
 // The handler a native control runs when the user changes it, which brings the control's properties up to date
 std::function<void()> syncHandler(Control& control);
+// The handler a native control runs to fire the control's event, without arguments
+std::function<void()> eventHandler(Control& control, const char* event);
 
 void setNativeVisible(void* handle, bool visible);
 void setNativeEnabled(void* handle, bool enabled);

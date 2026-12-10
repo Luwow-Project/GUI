@@ -4,8 +4,8 @@
 
 namespace Luwow::Gui::ControlNode {
 
-const Properties<Button>& Button::GetProperties() {
-    static const Properties<Button> properties = withDefaultTextProperties<Button>({
+const std::vector<Property<Button>>& Button::GetProperties() {
+    static const std::vector<Property<Button>> properties = withDefaultTextProperties<Button>({
         stringProperty<Button, &ButtonDescriptor::Caption>("Caption", [](Button& button) {
             button.native->setCaption(button.properties.Caption);
         }),
@@ -25,6 +25,7 @@ void Button::createNative(lua_State* L, Control* parent, size_t position) {
     (void)L;
     (void)position;
     native.reset(module->createButton(properties, nativeControl(*parent)));
+    native->onCommand = eventHandler(*this, "OnPressed");
 }
 
 } // namespace Luwow::Gui::ControlNode

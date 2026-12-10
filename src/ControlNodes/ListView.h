@@ -9,7 +9,7 @@ namespace Luwow::Gui::ControlNode {
 class ListView : public Control {
 public:
     static constexpr const char* TypeName = "ListView";
-    static const Properties<ListView>& GetProperties();
+    static const std::vector<Property<ListView>>& GetProperties();
 
     using Control::Control;
     const char* typeName() const override { return TypeName; }

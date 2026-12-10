@@ -23,8 +23,8 @@ Property<ProgressBar> valueProperty() {
 
 } // namespace
 
-const Properties<ProgressBar>& ProgressBar::GetProperties() {
-    static const Properties<ProgressBar> properties = withDefaultProperties<ProgressBar>({
+const std::vector<Property<ProgressBar>>& ProgressBar::GetProperties() {
+    static const std::vector<Property<ProgressBar>> properties = withDefaultProperties<ProgressBar>({
         valueProperty(),
         boolProperty<ProgressBar, &ProgressBarDescriptor::Indeterminate>("Indeterminate", [](ProgressBar& bar) {
             bar.native->setIndeterminate(bar.properties.Indeterminate);
