@@ -1,6 +1,6 @@
 #include <windows.h>
 #include <commctrl.h>
-#include "ProgressBar.h"
+#include "ControlNodes/ProgressBar.h"
 #include "Window.h"
 #include <stdexcept>
 
@@ -15,13 +15,9 @@ constexpr int MarqueeStep = 30;
 
 } // namespace
 
-std::shared_ptr<ControlNode::ProgressBar> ControlNode::ProgressBar::create() {
-    return std::make_shared<Gui::ProgressBar>();
-}
-
 void ProgressBar::createNative(Control* parent, size_t position) {
     (void)position;
-    window = windowOf(*parent);
+    window = Window::containing(*parent);
 
     static bool registered = [] {
         INITCOMMONCONTROLSEX controls = { sizeof(INITCOMMONCONTROLSEX), ICC_PROGRESS_CLASS };
@@ -53,6 +49,10 @@ void ProgressBar::createNative(Control* parent, size_t position) {
 
 void ProgressBar::destroyNative() {
     if (window->isOpen()) DestroyWindow(hBar);
+}
+
+void* ProgressBar::getNativeHandle() const {
+    return hBar;
 }
 
 void ProgressBar::setValue(double value) {

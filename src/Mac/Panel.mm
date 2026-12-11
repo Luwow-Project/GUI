@@ -81,22 +81,34 @@ void PanelFrame::setBounds(int left, int top, int width, int height) {
 
 // Panel
 
-std::shared_ptr<ControlNode::Panel> ControlNode::Panel::create() {
-    return std::make_shared<Gui::Panel>();
-}
-
 // A split view's panel is one of its panes
 void Panel::createNative(Control* parent, size_t position) {
     auto* split = dynamic_cast<SplitView*>(parent);
     frame.inSplit = split != nullptr;
     frame.create(*parent, properties.Title, properties.Left, properties.Top, properties.Width, properties.Height);
-    if (split) split->insertPane(position, frame.getView());
+    if (split) insertPane(*split, position, frame.getView());
 }
 
 void Panel::destroyNative() {
     frame.destroy();
     auto* split = dynamic_cast<SplitView*>(parent);
-    if (split && split->created) split->removePane();
+    if (split && split->created) removePane(*split);
+}
+
+void* Panel::getNativeHandle() const {
+    return frame.getView();
+}
+
+void Panel::setBounds(int left, int top, int width, int height) {
+    frame.setBounds(left, top, width, height);
+}
+
+void Panel::setTitle(const std::string& title) {
+    frame.setTitle(title);
+}
+
+void Panel::getContentInset(int& left, int& top, int& right, int& bottom) const {
+    frame.getContentInset(left, top, right, bottom);
 }
 
 } // namespace Luwow::Gui

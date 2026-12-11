@@ -1,6 +1,6 @@
 #import <Cocoa/Cocoa.h>
 
-#include "Dropdown.h"
+#include "ControlNodes/Dropdown.h"
 #include "Window.h"
 #include <stdexcept>
 
@@ -16,10 +16,6 @@
 @end
 
 namespace Luwow::Gui {
-
-std::shared_ptr<ControlNode::Dropdown> ControlNode::Dropdown::create() {
-    return std::make_shared<Gui::Dropdown>();
-}
 
 void Dropdown::createNative(Control* parent, size_t position) {
     (void)position;
@@ -64,6 +60,10 @@ void Dropdown::destroyNative() {
             (void)popUp;
         }
     }
+}
+
+void* Dropdown::getNativeHandle() const {
+    return nativePopUp;
 }
 
 void Dropdown::setItems(const std::vector<std::string>& items) {

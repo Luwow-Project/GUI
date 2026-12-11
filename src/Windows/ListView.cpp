@@ -1,6 +1,6 @@
 #include <windows.h>
 #include <commctrl.h>
-#include "ListView.h"
+#include "ControlNodes/ListView.h"
 #include "Window.h"
 #include <stdexcept>
 
@@ -30,15 +30,16 @@ bool hasChildren(const std::vector<ListItem>& items) {
     return false;
 }
 
-} // namespace
-
-std::shared_ptr<ControlNode::ListView> ControlNode::ListView::create() {
-    return std::make_shared<Gui::ListView>();
+void notified(Control& control, UINT code) {
+    auto& list = static_cast<ListView&>(control);
+    if ((code == TVN_SELCHANGEDA || code == TVN_SELCHANGEDW) && !list.updating) list.selectionChanged();
 }
+
+} // namespace
 
 void ListView::createNative(Control* parent, size_t position) {
     (void)position;
-    window = windowOf(*parent);
+    window = Window::containing(*parent);
 
     static bool initialized = [] {
         INITCOMMONCONTROLSEX controls = { sizeof(INITCOMMONCONTROLSEX), ICC_TREEVIEW_CLASSES };
@@ -76,6 +77,10 @@ void ListView::createNative(Control* parent, size_t position) {
 void ListView::destroyNative() {
     window->unregisterControl(id);
     if (window->isOpen()) DestroyWindow(hTree);
+}
+
+void* ListView::getNativeHandle() const {
+    return hTree;
 }
 
 void ListView::setItems(const std::vector<ListItem>& items) {
@@ -119,11 +124,6 @@ std::vector<int> ListView::getSelected() const {
 
 void ListView::setBounds(int left, int top, int width, int height) {
     if (window->isOpen()) MoveWindow(hTree, left, top, width, height, TRUE);
-}
-
-void ListView::notified(Control& control, UINT code) {
-    auto& list = static_cast<ListView&>(control);
-    if ((code == TVN_SELCHANGEDA || code == TVN_SELCHANGEDW) && !list.updating) list.selectionChanged();
 }
 
 } // namespace Luwow::Gui

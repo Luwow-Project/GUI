@@ -1,7 +1,7 @@
 #include "ProgressBar.h"
 #include "Handle.h"
 
-namespace Luwow::Gui::ControlNode {
+namespace Luwow::Gui {
 
 namespace {
 
@@ -43,4 +43,4 @@ void ProgressBar::readProperties(lua_State* L, int index) {
     readDescriptor<ProgressBar>(L, index, properties);
 }
 
-} // namespace Luwow::Gui::ControlNode
+} // namespace Luwow::Gui

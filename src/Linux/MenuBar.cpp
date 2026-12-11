@@ -1,18 +1,16 @@
 #include "MenuBar.h"
-#include "Menu.h"
 #include "Window.h"
 
 namespace Luwow::Gui {
 
-std::shared_ptr<ControlNode::MenuBar> ControlNode::MenuBar::create() {
-    return std::make_shared<Gui::MenuBar>();
-}
-
-// Its parent is its window
+// Its parent is its window, above whose controls' area it goes
 void MenuBar::createNative(Control* parent, size_t position) {
     (void)position;
     menuBar = Gtk::manage(new Gtk::MenuBar());
-    static_cast<Window*>(parent)->setMenuBar(*menuBar);
+    Gtk::Box* vbox = static_cast<Window*>(parent)->vbox;
+    vbox->pack_start(*menuBar, false, false, 0);
+    vbox->reorder_child(*menuBar, 0);
+    menuBar->show();
 }
 
 // Its menus are gone first
@@ -20,10 +18,13 @@ void MenuBar::destroyNative() {
     delete menuBar;
 }
 
-void MenuBar::insertMenu(size_t index, Menu& menu) {
-    Gtk::MenuItem* title = menu.getTitleItem();
-    menuBar->insert(*title, (int)index);
-    title->show();
+void* MenuBar::getNativeHandle() const {
+    return menuBar->gobj();
+}
+
+void insertMenu(MenuBar& bar, size_t index, Menu& menu) {
+    bar.menuBar->insert(*menu.titleItem, (int)index);
+    menu.titleItem->show();
 }
 
 } // namespace Luwow::Gui

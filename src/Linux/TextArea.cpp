@@ -1,11 +1,10 @@
-#include "TextArea.h"
+#include "ControlNodes/TextArea.h"
 #include "Window.h"
 
-namespace Luwow::Gui {
+#include <gtkmm/scrolledwindow.h>
+#include <gtkmm/textview.h>
 
-std::shared_ptr<ControlNode::TextArea> ControlNode::TextArea::create() {
-    return std::make_shared<Gui::TextArea>();
-}
+namespace Luwow::Gui {
 
 void TextArea::createNative(Control* parent, size_t position) {
     (void)position;
@@ -30,6 +29,10 @@ void TextArea::createNative(Control* parent, size_t position) {
 void TextArea::destroyNative() {
     changed.disconnect();
     delete scrolled;
+}
+
+void* TextArea::getNativeHandle() const {
+    return textView->gobj();
 }
 
 void TextArea::setText(const std::string& text) {

@@ -16,7 +16,7 @@
 
 namespace Luwow::Gui {
 
-// The userdata scripts use a control of the ControlNode N through. Its properties are N's, its methods those
+// The userdata scripts use a control of the kind N through. Its properties are N's, its methods those
 // every control has and N's own.
 template <typename N>
 class Handle : public Luwow::Engine::Userdata<Handle<N>> {
@@ -164,8 +164,8 @@ public:
             { "bindToPropertyChanged", &Handle::bindToPropertyChanged },
         };
         // A control made only to ask what every control of N has
-        std::shared_ptr<N> prototype = N::create();
-        if (prototype->takesChildren()) {
+        const N prototype;
+        if (prototype.takesChildren()) {
             methods.push_back({ "add", &Handle::add });
             methods.push_back({ "remove", &Handle::remove });
         }
@@ -183,9 +183,9 @@ public:
         }
 
         // Read from the native control, whose resizes fire its Changed signal
-        if (prototype->defaultDescriptor()) properties.push_back({ "AbsoluteSize", &Handle::getAbsoluteSize, nullptr });
+        if (prototype.defaultDescriptor()) properties.push_back({ "AbsoluteSize", &Handle::getAbsoluteSize, nullptr });
         for (const PropertyDef& property : properties) PropertyNames().insert(property.name);
-        for (const char* event : prototype->events()) {
+        for (const char* event : prototype.events()) {
             properties.push_back({ event, &Handle::getEvent, nullptr });
         }
         for (const MethodDef& method : methods) Members()[method.name] = Member::Method;

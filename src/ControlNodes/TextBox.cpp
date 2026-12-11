@@ -1,7 +1,7 @@
 #include "TextBox.h"
 #include "Handle.h"
 
-namespace Luwow::Gui::ControlNode {
+namespace Luwow::Gui {
 
 const std::vector<Property<TextBox>>& TextBox::GetProperties() {
     static const std::vector<Property<TextBox>> properties = withDefaultTextProperties<TextBox>({
@@ -33,4 +33,4 @@ void TextBox::sync(lua_State* L) {
     fireChanges(L, *this, before);
 }
 
-} // namespace Luwow::Gui::ControlNode
+} // namespace Luwow::Gui

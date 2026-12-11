@@ -32,7 +32,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) 
     switch (message) {
         case WM_DESTROY:
         {
-            if (Window* window = GetWindow(hWnd)) window->destroyed();
+            if (Window* window = GetWindow(hWnd)) destroyed(*window);
             break;
         }
         case WM_MOVE:

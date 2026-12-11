@@ -135,13 +135,13 @@ void applyCommonSettings(Gtk::FileChooser& chooser, const FileDialogDescriptor& 
     }
 }
 
-Gtk::Window* ownerWindow(ControlNode::Window* parent) {
-    return parent ? static_cast<Window*>(parent)->getGtkWindow() : nullptr;
+Gtk::Window* ownerWindow(Window* parent) {
+    return parent ? parent->gtkWindow : nullptr;
 }
 
 } // namespace
 
-std::vector<std::string> showNativeFileDialog(const FileDialogDescriptor& descriptor, ControlNode::Window* parent) {
+std::vector<std::string> showNativeFileDialog(const FileDialogDescriptor& descriptor, Window* parent) {
     Gtk::Window* owner = ownerWindow(parent);
     const Gtk::FileChooserAction action = dialogAction(descriptor);
 

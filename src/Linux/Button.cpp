@@ -1,12 +1,10 @@
-#include "Button.h"
+#include "ControlNodes/Button.h"
 #include "Mnemonic.h"
 #include "Window.h"
 
-namespace Luwow::Gui {
+#include <gtkmm/button.h>
 
-std::shared_ptr<ControlNode::Button> ControlNode::Button::create() {
-    return std::make_shared<Gui::Button>();
-}
+namespace Luwow::Gui {
 
 void Button::createNative(Control* parent, size_t position) {
     (void)position;
@@ -24,6 +22,10 @@ void Button::createNative(Control* parent, size_t position) {
 void Button::destroyNative() {
     clicked.disconnect();
     delete button;
+}
+
+void* Button::getNativeHandle() const {
+    return button->gobj();
 }
 
 void Button::setCaption(const std::string& caption) {

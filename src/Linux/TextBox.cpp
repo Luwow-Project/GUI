@@ -1,11 +1,9 @@
-#include "TextBox.h"
+#include "ControlNodes/TextBox.h"
 #include "Window.h"
 
-namespace Luwow::Gui {
+#include <gtkmm/entry.h>
 
-std::shared_ptr<ControlNode::TextBox> ControlNode::TextBox::create() {
-    return std::make_shared<Gui::TextBox>();
-}
+namespace Luwow::Gui {
 
 void TextBox::createNative(Control* parent, size_t position) {
     (void)position;
@@ -33,6 +31,10 @@ void TextBox::destroyNative() {
     activated.disconnect();
     focusLeft.disconnect();
     delete entry;
+}
+
+void* TextBox::getNativeHandle() const {
+    return entry->gobj();
 }
 
 void TextBox::setText(const std::string& text) {

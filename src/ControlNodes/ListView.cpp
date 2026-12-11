@@ -1,7 +1,7 @@
 #include "ListView.h"
 #include "Handle.h"
 
-namespace Luwow::Gui::ControlNode {
+namespace Luwow::Gui {
 
 namespace {
 
@@ -141,4 +141,4 @@ void ListView::sync(lua_State* L) {
     fireChanges(L, *this, before);
 }
 
-} // namespace Luwow::Gui::ControlNode
+} // namespace Luwow::Gui

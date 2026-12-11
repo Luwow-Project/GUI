@@ -1,12 +1,10 @@
-#include "Checkbox.h"
+#include "ControlNodes/Checkbox.h"
 #include "Mnemonic.h"
 #include "Window.h"
 
-namespace Luwow::Gui {
+#include <gtkmm/checkbutton.h>
 
-std::shared_ptr<ControlNode::Checkbox> ControlNode::Checkbox::create() {
-    return std::make_shared<Gui::Checkbox>();
-}
+namespace Luwow::Gui {
 
 void Checkbox::createNative(Control* parent, size_t position) {
     (void)position;
@@ -26,6 +24,10 @@ void Checkbox::createNative(Control* parent, size_t position) {
 void Checkbox::destroyNative() {
     toggledConnection.disconnect();
     delete check;
+}
+
+void* Checkbox::getNativeHandle() const {
+    return check->gobj();
 }
 
 void Checkbox::setCaption(const std::string& caption) {

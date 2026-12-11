@@ -1,6 +1,7 @@
 #pragma once
 
 #include "IGuiModule.h"
+#include "Natives.h"
 #include <cstddef>
 #include <functional>
 #include <memory>
@@ -15,10 +16,10 @@ namespace Luwow::Gui {
 
 // A descriptor made into a control at runtime, with its children as controls too. A control has its native control while
 // it's in a window's tree, and is detached, its properties kept for its native control, until it's added to one.
-// Each kind of control is a ControlNode, in its own file, the part every platform shares: it implements the pure virtual
-// methods scripts reach it through, overrides the defaults it needs to, and declares what it needs of its native control
-// as pure virtual methods too. The platform's class of each kind derives from its ControlNode, implementing those and the
-// native ones below, and is the one made.
+// Each kind of control is a class of its own, in its own file: it implements the pure virtual methods scripts reach it
+// through, overrides the defaults it needs to, and declares the native methods below and what else it needs of its
+// native control. The platform's files define those, and its Natives.h has what each kind keeps of its native control,
+// which the kind's class derives from.
 class Control : public std::enable_shared_from_this<Control> {
 public:
     // Its children that are still held become detached

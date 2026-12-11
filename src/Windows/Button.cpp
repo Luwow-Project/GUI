@@ -1,17 +1,21 @@
 #include <windows.h>
-#include "Button.h"
+#include "ControlNodes/Button.h"
 #include "Window.h"
 #include <stdexcept>
 
 namespace Luwow::Gui {
 
-std::shared_ptr<ControlNode::Button> ControlNode::Button::create() {
-    return std::make_shared<Gui::Button>();
+namespace {
+
+void notified(Control& control, UINT code) {
+    if (code == BN_CLICKED) static_cast<Button&>(control).pressed();
 }
+
+} // namespace
 
 void Button::createNative(Control* parent, size_t position) {
     (void)position;
-    window = windowOf(*parent);
+    window = Window::containing(*parent);
 
     id = window->registerControl(*this, notified);
 
@@ -41,16 +45,16 @@ void Button::destroyNative() {
     if (window->isOpen()) DestroyWindow(hButton);
 }
 
+void* Button::getNativeHandle() const {
+    return hButton;
+}
+
 void Button::setCaption(const std::string& caption) {
     if (window->isOpen()) SetWindowTextA(hButton, caption.c_str());
 }
 
 void Button::setBounds(int left, int top, int width, int height) {
     if (window->isOpen()) MoveWindow(hButton, left, top, width, height, TRUE);
-}
-
-void Button::notified(Control& control, UINT code) {
-    if (code == BN_CLICKED) static_cast<Button&>(control).pressed();
 }
 
 } // namespace Luwow::Gui

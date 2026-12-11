@@ -1,14 +1,10 @@
 #import <Cocoa/Cocoa.h>
 
-#include "ProgressBar.h"
+#include "ControlNodes/ProgressBar.h"
 #include "Window.h"
 #include <stdexcept>
 
 namespace Luwow::Gui {
-
-std::shared_ptr<ControlNode::ProgressBar> ControlNode::ProgressBar::create() {
-    return std::make_shared<Gui::ProgressBar>();
-}
 
 void ProgressBar::createNative(Control* parent, size_t position) {
     (void)position;
@@ -39,6 +35,10 @@ void ProgressBar::destroyNative() {
         [bar stopAnimation:nil];
         [bar removeFromSuperview];
     }
+}
+
+void* ProgressBar::getNativeHandle() const {
+    return nativeView;
 }
 
 void ProgressBar::setValue(double value) {

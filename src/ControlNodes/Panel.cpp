@@ -11,7 +11,7 @@
 #include "Ribbon.h"
 #include "Handle.h"
 
-namespace Luwow::Gui::ControlNode {
+namespace Luwow::Gui {
 
 const std::vector<Property<Panel>>& Panel::GetProperties() {
     static const std::vector<Property<Panel>> properties = withDefaultProperties<Panel>({
@@ -56,4 +56,4 @@ void Panel::readProperties(lua_State* L, int index) {
     readDescriptor<Panel>(L, index, properties);
 }
 
-} // namespace Luwow::Gui::ControlNode
+} // namespace Luwow::Gui

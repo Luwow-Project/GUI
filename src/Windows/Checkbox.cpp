@@ -1,17 +1,21 @@
 #include <windows.h>
-#include "Checkbox.h"
+#include "ControlNodes/Checkbox.h"
 #include "Window.h"
 #include <stdexcept>
 
 namespace Luwow::Gui {
 
-std::shared_ptr<ControlNode::Checkbox> ControlNode::Checkbox::create() {
-    return std::make_shared<Gui::Checkbox>();
+namespace {
+
+void notified(Control& control, UINT code) {
+    if (code == BN_CLICKED) static_cast<Checkbox&>(control).toggled();
 }
+
+} // namespace
 
 void Checkbox::createNative(Control* parent, size_t position) {
     (void)position;
-    window = windowOf(*parent);
+    window = Window::containing(*parent);
 
     id = window->registerControl(*this, notified);
 
@@ -42,6 +46,10 @@ void Checkbox::destroyNative() {
     if (window->isOpen()) DestroyWindow(hCheck);
 }
 
+void* Checkbox::getNativeHandle() const {
+    return hCheck;
+}
+
 void Checkbox::setCaption(const std::string& caption) {
     if (window->isOpen()) SetWindowTextA(hCheck, caption.c_str());
 }
@@ -56,10 +64,6 @@ bool Checkbox::isChecked() const {
 
 void Checkbox::setBounds(int left, int top, int width, int height) {
     if (window->isOpen()) MoveWindow(hCheck, left, top, width, height, TRUE);
-}
-
-void Checkbox::notified(Control& control, UINT code) {
-    if (code == BN_CLICKED) static_cast<Checkbox&>(control).toggled();
 }
 
 } // namespace Luwow::Gui

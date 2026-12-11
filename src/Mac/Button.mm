@@ -1,6 +1,6 @@
 #import <Cocoa/Cocoa.h>
 
-#include "Button.h"
+#include "ControlNodes/Button.h"
 #include "Window.h"
 #include <stdexcept>
 
@@ -18,10 +18,6 @@
 @end
 
 namespace Luwow::Gui {
-
-std::shared_ptr<ControlNode::Button> ControlNode::Button::create() {
-    return std::make_shared<Gui::Button>();
-}
 
 void Button::createNative(Control* parent, size_t position) {
     (void)position;
@@ -68,6 +64,10 @@ void Button::destroyNative() {
             (void)button;
         }
     }
+}
+
+void* Button::getNativeHandle() const {
+    return nativeButton;
 }
 
 void Button::setCaption(const std::string& caption) {

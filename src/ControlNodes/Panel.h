@@ -3,17 +3,15 @@
 #include "Control.h"
 #include "Property.h"
 
-namespace Luwow::Gui::ControlNode {
+namespace Luwow::Gui {
 
 // A native frame with its title in a window, which holds controls
-class Panel : public Control {
+class Panel final : public Control, public NativePanel {
 public:
     static constexpr const char* TypeName = "Panel";
     static const std::vector<Property<Panel>>& GetProperties();
     // Whether child is a control a panel or a window holds
     static bool holds(const Control& child);
-    // Made by the platform, as its kind of Panel
-    static std::shared_ptr<Panel> create();
 
     const char* typeName() const override { return TypeName; }
     void pushHandle(lua_State* L) override;
@@ -22,8 +20,6 @@ public:
     const DefaultDescriptor* defaultDescriptor() const override { return &properties; }
     void readProperties(lua_State* L, int index) override;
 
-    PanelDescriptor properties;
-
     template <typename H>
     static std::vector<typename H::MethodDef> Methods() {
         return {
@@ -31,15 +27,22 @@ public:
         };
     }
 
-protected:
+    PanelDescriptor properties;
+
+    // Its native control's, which the platform defines
+    void createNative(Control* parent, size_t position) override;
+    void destroyNative() override;
+    void* getNativeHandle() const override;
+    void setBounds(int left, int top, int width, int height) override;
+
     // The platform's
-    virtual void setTitle(const std::string& title) = 0;
+    void setTitle(const std::string& title);
     // How far in from each of its edges the inside of its frame is, its title included at the top, in pixels
-    virtual void getContentInset(int& left, int& top, int& right, int& bottom) const = 0;
+    void getContentInset(int& left, int& top, int& right, int& bottom) const;
 
 private:
     // panel:getContentInset()
     static int getContentInsetMethod(lua_State* L, Panel& panel);
 };
 
-} // namespace Luwow::Gui::ControlNode
+} // namespace Luwow::Gui

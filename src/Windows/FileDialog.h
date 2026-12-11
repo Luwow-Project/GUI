@@ -6,10 +6,8 @@
 
 namespace Luwow::Gui {
 
-namespace ControlNode {
 class Window;
-}
 
-std::vector<std::string> showNativeFileDialog(const FileDialogDescriptor& descriptor, ControlNode::Window* parent);
+std::vector<std::string> showNativeFileDialog(const FileDialogDescriptor& descriptor, Window* parent);
 
 } // namespace Luwow::Gui

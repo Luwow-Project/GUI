@@ -4,7 +4,7 @@
 
 #include <cstring>
 
-namespace Luwow::Gui::ControlNode {
+namespace Luwow::Gui {
 
 namespace {
 
@@ -69,4 +69,4 @@ void SplitView::sync(lua_State* L) {
     fireChanges(L, *this, before);
 }
 
-} // namespace Luwow::Gui::ControlNode
+} // namespace Luwow::Gui

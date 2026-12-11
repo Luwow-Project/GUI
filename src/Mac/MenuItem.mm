@@ -1,6 +1,6 @@
 #import <Cocoa/Cocoa.h>
 
-#include "MenuItem.h"
+#include "ControlNodes/MenuItem.h"
 #include "Menu.h"
 #include "Mnemonic.h"
 #include <string>
@@ -20,10 +20,6 @@
 
 namespace Luwow::Gui {
 
-std::shared_ptr<ControlNode::MenuItem> ControlNode::MenuItem::create() {
-    return std::make_shared<Gui::MenuItem>();
-}
-
 void MenuItem::createNative(Control* parent, size_t position) {
     @autoreleasepool {
         std::string title = stripMnemonic(properties.Title);
@@ -39,7 +35,7 @@ void MenuItem::createNative(Control* parent, size_t position) {
         nativeMenuItem = (__bridge_retained void*)item;
         nativeTarget = (__bridge_retained void*)target;
     }
-    static_cast<Menu*>(parent)->insertItem(position, *this);
+    insertItem(*static_cast<Menu*>(parent), position, *this);
 }
 
 void MenuItem::destroyNative() {
@@ -63,6 +59,10 @@ void MenuItem::destroyNative() {
             (void)item;
         }
     }
+}
+
+void* MenuItem::getNativeHandle() const {
+    return nativeMenuItem;
 }
 
 void MenuItem::setTitle(const std::string& title) {

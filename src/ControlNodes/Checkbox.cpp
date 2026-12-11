@@ -1,7 +1,7 @@
 #include "Checkbox.h"
 #include "Handle.h"
 
-namespace Luwow::Gui::ControlNode {
+namespace Luwow::Gui {
 
 const std::vector<Property<Checkbox>>& Checkbox::GetProperties() {
     static const std::vector<Property<Checkbox>> properties = withDefaultTextProperties<Checkbox>({
@@ -29,4 +29,4 @@ void Checkbox::sync(lua_State* L) {
     fireChanges(L, *this, before);
 }
 
-} // namespace Luwow::Gui::ControlNode
+} // namespace Luwow::Gui

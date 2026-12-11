@@ -38,33 +38,32 @@ IGuiModule* guiModule = nullptr;
 const char* const CacheKey = "Luwow.Gui.Controls";
 
 // In the order they're registered
-// The ControlNodes, and what's done with each of them in turn
-template <typename... ControlNodes>
+// The kinds of control, and what's done with each of them in turn
+template <typename... Kinds>
 struct ControlTypes {
-    // A control of the descriptor Type, the platform's kind of it, without its native control yet, nullptr for an
-    // unknown Type
+    // A control of the descriptor Type, without its native control yet, nullptr for an unknown Type
     static std::shared_ptr<Control> make(const std::string& type) {
         std::shared_ptr<Control> control;
-        ((control = !control && type == ControlNodes::TypeName ? ControlNodes::create() : control), ...);
+        ((control = !control && type == Kinds::TypeName ? std::make_shared<Kinds>() : control), ...);
         return control;
     }
 
     static std::shared_ptr<Control> fromHandle(lua_State* L, int index) {
         std::shared_ptr<Control> control;
-        ((control = control ? control : Handle<ControlNodes>::ControlAt(L, index)), ...);
+        ((control = control ? control : Handle<Kinds>::ControlAt(L, index)), ...);
         return control;
     }
 
     static void registerHandles(lua_State* L) {
-        (Handle<ControlNodes>::Register(L), ...);
+        (Handle<Kinds>::Register(L), ...);
     }
 
     // "A, B or C"
     static std::string names() {
-        const char* list[] = { ControlNodes::TypeName... };
+        const char* list[] = { Kinds::TypeName... };
         std::string names;
-        for (size_t i = 0; i < sizeof...(ControlNodes); ++i) {
-            if (i > 0) names += i + 1 == sizeof...(ControlNodes) ? " or " : ", ";
+        for (size_t i = 0; i < sizeof...(Kinds); ++i) {
+            if (i > 0) names += i + 1 == sizeof...(Kinds) ? " or " : ", ";
             names += list[i];
         }
         return names;
@@ -72,23 +71,23 @@ struct ControlTypes {
 };
 
 using AllControlTypes = ControlTypes<
-    ControlNode::Window,
-    ControlNode::Button,
-    ControlNode::TextLabel,
-    ControlNode::TextBox,
-    ControlNode::TextArea,
-    ControlNode::Dropdown,
-    ControlNode::Checkbox,
-    ControlNode::ListView,
-    ControlNode::Panel,
-    ControlNode::SplitView,
-    ControlNode::ProgressBar,
-    ControlNode::Ribbon,
-    ControlNode::RibbonTab,
-    ControlNode::RibbonGroup,
-    ControlNode::MenuBar,
-    ControlNode::Menu,
-    ControlNode::MenuItem
+    Window,
+    Button,
+    TextLabel,
+    TextBox,
+    TextArea,
+    Dropdown,
+    Checkbox,
+    ListView,
+    Panel,
+    SplitView,
+    ProgressBar,
+    Ribbon,
+    RibbonTab,
+    RibbonGroup,
+    MenuBar,
+    Menu,
+    MenuItem
 >;
 
 void releaseSignals(lua_State* L, Control& control) {
@@ -138,14 +137,14 @@ void checkCanAdd(lua_State* L, Control& parent, const Control& child, const std:
     if (!name.empty() && childNamed(parent, name.c_str())) {
         luaL_error(L, "the %s already has a child named '%s'%s", parent.typeName(), name.c_str(), DescriptorPath::suffix().c_str());
     }
-    if (ControlNode::Window::isClosed(parent)) {
+    if (Window::isClosed(parent)) {
         luaL_error(L, "can't add a %s to a closed window", child.typeName());
     }
 }
 
 // Stacks the native controls of a control's children in their order, the first in front.
 void stackNatives(Control& parent) {
-    if (dynamic_cast<ControlNode::SplitView*>(&parent)) return;
+    if (dynamic_cast<SplitView*>(&parent)) return;
     std::vector<void*> handles;
     for (const std::shared_ptr<Control>& child : parent.children) {
         if (child->defaultDescriptor() && child->created) handles.push_back(child->getNativeHandle());
@@ -207,8 +206,8 @@ void discard(lua_State* L, const std::shared_ptr<Control>& control) {
 
 // Makes the native controls of a window's tree, or of a tree just put in an open window
 void createNativesInWindow(lua_State* L, const std::shared_ptr<Control>& control, size_t position) {
-    bool window = dynamic_cast<ControlNode::Window*>(control.get()) != nullptr;
-    if (!window && !(control->parent && ControlNode::Window::containing(*control->parent))) return;
+    bool window = dynamic_cast<Window*>(control.get()) != nullptr;
+    if (!window && !(control->parent && Window::containing(*control->parent))) return;
     try {
         createNatives(L, *control, position);
         if (control->parent) {
@@ -342,7 +341,7 @@ void fireSignal(lua_State* L, Control& control, const std::string& key, int narg
 }
 
 void* nativeHandle(Control& control) {
-    if (!control.created || !ControlNode::Window::containing(control)) return nullptr;
+    if (!control.created || !Window::containing(control)) return nullptr;
     return control.getNativeHandle();
 }
 

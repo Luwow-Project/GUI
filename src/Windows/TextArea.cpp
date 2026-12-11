@@ -1,22 +1,22 @@
 #include <windows.h>
-#include "TextArea.h"
+#include "ControlNodes/TextArea.h"
 #include "Window.h"
 #include <stdexcept>
 #include <vector>
 
 namespace Luwow::Gui {
 
-std::shared_ptr<ControlNode::TextArea> ControlNode::TextArea::create() {
-    return std::make_shared<Gui::TextArea>();
-}
+namespace {
 
-void TextArea::notified(Control& control, UINT code) {
+void notified(Control& control, UINT code) {
     if (code == EN_CHANGE) static_cast<TextArea&>(control).textChanged();
 }
 
+} // namespace
+
 void TextArea::createNative(Control* parent, size_t position) {
     (void)position;
-    window = windowOf(*parent);
+    window = Window::containing(*parent);
 
     id = window->registerControl(*this, notified);
 
@@ -44,6 +44,10 @@ void TextArea::createNative(Control* parent, size_t position) {
 void TextArea::destroyNative() {
     window->unregisterControl(id);
     if (window->isOpen()) DestroyWindow(hEdit);
+}
+
+void* TextArea::getNativeHandle() const {
+    return hEdit;
 }
 
 void TextArea::setText(const std::string& text) {

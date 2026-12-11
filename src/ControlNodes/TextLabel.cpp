@@ -1,7 +1,7 @@
 #include "TextLabel.h"
 #include "Handle.h"
 
-namespace Luwow::Gui::ControlNode {
+namespace Luwow::Gui {
 
 const std::vector<Property<TextLabel>>& TextLabel::GetProperties() {
     static const std::vector<Property<TextLabel>> properties = withDefaultTextProperties<TextLabel>({
@@ -20,4 +20,4 @@ void TextLabel::readProperties(lua_State* L, int index) {
     readDescriptor<TextLabel>(L, index, properties);
 }
 
-} // namespace Luwow::Gui::ControlNode
+} // namespace Luwow::Gui

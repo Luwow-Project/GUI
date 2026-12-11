@@ -4,14 +4,6 @@
 
 namespace Luwow::Gui {
 
-std::shared_ptr<ControlNode::Window> ControlNode::Window::create() {
-    return std::make_shared<Gui::Window>();
-}
-
-Window* windowOf(Control& parent) {
-    return static_cast<Window*>(ControlNode::Window::containing(parent));
-}
-
 HWND hostOf(Control& parent) {
     return (HWND)parent.getNativeHandle();
 }
@@ -46,7 +38,7 @@ void Window::destroyNative() {
     if (!hWnd) return;
     HWND destroying = hWnd;
     SetWindowLongPtr(destroying, GWLP_USERDATA, 0);
-    destroyed();
+    destroyed(*this);
     DestroyWindow(destroying);
 }
 
@@ -57,17 +49,25 @@ void Window::getContentSize(int& width, int& height) const {
     height = client.bottom;
 }
 
-uint16_t Window::registerControl(Control& control, Notified notified) {
+void* Window::getNativeHandle() const {
+    return hWnd;
+}
+
+bool Window::isOpen() const {
+    return hWnd != NULL;
+}
+
+uint16_t NativeWindow::registerControl(Control& control, Notified notified) {
     uint16_t id = nextControlId++;
     controls[id] = { &control, notified };
     return id;
 }
 
-void Window::unregisterControl(uint16_t id) {
+void NativeWindow::unregisterControl(uint16_t id) {
     controls.erase(id);
 }
 
-void Window::notify(uint16_t id, UINT code) {
+void NativeWindow::notify(uint16_t id, unsigned code) {
     auto it = controls.find(id);
     if (it == controls.end()) return;
     Registered registered = it->second;
@@ -83,12 +83,12 @@ void Window::show() {
     ShowWindow(hWnd, SW_SHOW);
 }
 
-void Window::destroyed() {
-    hWnd = NULL;
-    if (shown) {
-        shown = false;
+void destroyed(Window& window) {
+    window.hWnd = NULL;
+    if (window.shown) {
+        window.shown = false;
         windowClosed();
-        closed();
+        window.closed();
     }
 }
 

@@ -1,17 +1,15 @@
 #include <windows.h>
 #include <commctrl.h>
-#include "TextBox.h"
+#include "ControlNodes/TextBox.h"
 #include "Window.h"
 #include <stdexcept>
 #include <vector>
 
 namespace Luwow::Gui {
 
-std::shared_ptr<ControlNode::TextBox> ControlNode::TextBox::create() {
-    return std::make_shared<Gui::TextBox>();
-}
+namespace {
 
-LRESULT CALLBACK TextBox::EnterProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam, UINT_PTR id, DWORD_PTR data) {
+LRESULT CALLBACK EnterProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam, UINT_PTR id, DWORD_PTR data) {
     (void)id;
     if (message == WM_CHAR && wParam == VK_RETURN) return 0;
     if (message == WM_KEYDOWN && wParam == VK_RETURN) {
@@ -21,15 +19,17 @@ LRESULT CALLBACK TextBox::EnterProc(HWND hWnd, UINT message, WPARAM wParam, LPAR
     return DefSubclassProc(hWnd, message, wParam, lParam);
 }
 
-void TextBox::notified(Control& control, UINT code) {
+void notified(Control& control, UINT code) {
     auto& textBox = static_cast<TextBox&>(control);
     if (code == EN_CHANGE) textBox.textChanged();
     else if (code == EN_KILLFOCUS) textBox.committed(false);
 }
 
+} // namespace
+
 void TextBox::createNative(Control* parent, size_t position) {
     (void)position;
-    window = windowOf(*parent);
+    window = Window::containing(*parent);
 
     id = window->registerControl(*this, notified);
 
@@ -60,6 +60,10 @@ void TextBox::destroyNative() {
     if (!window->isOpen()) return;
     RemoveWindowSubclass(hEdit, EnterProc, 0);
     DestroyWindow(hEdit);
+}
+
+void* TextBox::getNativeHandle() const {
+    return hEdit;
 }
 
 void TextBox::setText(const std::string& text) {

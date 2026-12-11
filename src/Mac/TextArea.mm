@@ -1,6 +1,6 @@
 #import <Cocoa/Cocoa.h>
 
-#include "TextArea.h"
+#include "ControlNodes/TextArea.h"
 #include "Window.h"
 #include <stdexcept>
 
@@ -11,17 +11,13 @@
 @implementation LuwowTextAreaObserver
 - (void)textDidChange:(NSNotification*)notification {
     (void)notification;
-    if (self.cppTextArea) {
-        self.cppTextArea->textDidChange();
+    if (self.cppTextArea && !self.cppTextArea->updating) {
+        self.cppTextArea->textChanged();
     }
 }
 @end
 
 namespace Luwow::Gui {
-
-std::shared_ptr<ControlNode::TextArea> ControlNode::TextArea::create() {
-    return std::make_shared<Gui::TextArea>();
-}
 
 void TextArea::createNative(Control* parent, size_t position) {
     (void)position;
@@ -91,6 +87,10 @@ void TextArea::destroyNative() {
     }
 }
 
+void* TextArea::getNativeHandle() const {
+    return nativeTextView;
+}
+
 void TextArea::setText(const std::string& text) {
     NSTextView* textView = (__bridge NSTextView*)nativeTextView;
     updating = true;
@@ -109,10 +109,6 @@ std::string TextArea::getText() const {
 void TextArea::setBounds(int left, int top, int width, int height) {
     NSScrollView* scroll = (__bridge NSScrollView*)nativeScroll;
     [scroll setFrame:NSMakeRect(left, top, width, height)];
-}
-
-void TextArea::textDidChange() {
-    if (!updating) textChanged();
 }
 
 } // namespace Luwow::Gui

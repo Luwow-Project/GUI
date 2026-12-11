@@ -1,14 +1,34 @@
 #include "Ribbon.h"
-#include "RibbonTab.h"
 #include "Window.h"
 
 #include <algorithm>
 
 namespace Luwow::Gui {
 
-std::shared_ptr<ControlNode::Ribbon> ControlNode::Ribbon::create() {
-    return std::make_shared<Gui::Ribbon>();
+namespace {
+
+// Runs selectionChanged when the tab selected isn't the one it last ran for
+void changed(Ribbon& ribbon) {
+    int selected = ribbon.getSelected();
+    if (selected == ribbon.reported) return;
+    ribbon.reported = selected;
+    ribbon.selectionChanged();
 }
+
+// Selects the tab wanted, kept within its tabs
+void select(Ribbon& ribbon) {
+    int last = (int)ribbon.tabs.size() - 1;
+    if (last >= 0) ribbon.notebook->set_current_page(std::clamp(ribbon.wanted, 0, last));
+    changed(ribbon);
+}
+
+// The tab wanted becomes the one selected, once its tabs are first put in, so a tab put in later where a tab past its
+// last was wanted isn't selected
+void settle(Ribbon& ribbon) {
+    if (!ribbon.tabs.empty()) ribbon.wanted = ribbon.getSelected();
+}
+
+} // namespace
 
 void Ribbon::createNative(Control* parent, size_t position) {
     (void)position;
@@ -26,7 +46,7 @@ void Ribbon::createNative(Control* parent, size_t position) {
     switched = notebook->signal_switch_page().connect([this](Gtk::Widget*, guint) {
         if (notebook->get_n_pages() != (int)tabs.size()) return;
         wanted = notebook->get_current_page();
-        changed();
+        changed(*this);
     }, true);
     resizedConnection = notebook->signal_size_allocate().connect([this](Gtk::Allocation&) {
         int width = 0;
@@ -46,6 +66,10 @@ void Ribbon::destroyNative() {
     tabs.clear();
 }
 
+void* Ribbon::getNativeHandle() const {
+    return notebook->gobj();
+}
+
 void Ribbon::setBounds(int left, int top, int width, int height) {
     moveWidget(*notebook, left, top);
     if (width > 0 && height > 0) {
@@ -53,36 +77,10 @@ void Ribbon::setBounds(int left, int top, int width, int height) {
     }
 }
 
-void Ribbon::insertTab(size_t index, RibbonTab& tab) {
-    index = std::min(index, tabs.size());
-    Gtk::Layout* page = tab.getPage();
-    notebook->insert_page(*page, tab.properties.Title, (int)index);
-    page->show();
-    tabs.insert(tabs.begin() + (std::ptrdiff_t)index, &tab);
-    // The tab selected stays selected when one goes before it. While its tabs are first put in, the one wanted isn't
-    // there yet.
-    if ((int)index <= wanted && wanted < (int)tabs.size() - 1) ++wanted;
-    select();
-}
-
-void Ribbon::removeTab(RibbonTab& tab) {
-    auto found = std::find(tabs.begin(), tabs.end(), &tab);
-    if (found == tabs.end()) return;
-    int index = (int)(found - tabs.begin());
-    tabs.erase(found);
-    if (index < wanted) --wanted;
-    select();
-    settle();
-}
-
 void Ribbon::setSelected(int index) {
     wanted = index;
-    select();
-    settle();
-}
-
-void Ribbon::settle() {
-    if (!tabs.empty()) wanted = getSelected();
+    select(*this);
+    settle(*this);
 }
 
 int Ribbon::getSelected() const {
@@ -109,16 +107,26 @@ void Ribbon::getPageSize(int& width, int& height) const {
     height = std::max(0, requestedHeight - chrome);
 }
 
-void Ribbon::select() {
-    if (!tabs.empty()) notebook->set_current_page(std::clamp(wanted, 0, (int)tabs.size() - 1));
-    changed();
+void insertTab(Ribbon& ribbon, size_t index, RibbonTab& tab) {
+    index = std::min(index, ribbon.tabs.size());
+    Gtk::Layout* page = tab.page;
+    ribbon.notebook->insert_page(*page, tab.properties.Title, (int)index);
+    page->show();
+    ribbon.tabs.insert(ribbon.tabs.begin() + (std::ptrdiff_t)index, &tab);
+    // The tab selected stays selected when one goes before it. While its tabs are first put in, the one wanted isn't
+    // there yet.
+    if ((int)index <= ribbon.wanted && ribbon.wanted < (int)ribbon.tabs.size() - 1) ++ribbon.wanted;
+    select(ribbon);
 }
 
-void Ribbon::changed() {
-    int selected = getSelected();
-    if (selected == reported) return;
-    reported = selected;
-    selectionChanged();
+void removeTab(Ribbon& ribbon, RibbonTab& tab) {
+    auto found = std::find(ribbon.tabs.begin(), ribbon.tabs.end(), &tab);
+    if (found == ribbon.tabs.end()) return;
+    int index = (int)(found - ribbon.tabs.begin());
+    ribbon.tabs.erase(found);
+    if (index < ribbon.wanted) --ribbon.wanted;
+    select(ribbon);
+    settle(ribbon);
 }
 
 } // namespace Luwow::Gui

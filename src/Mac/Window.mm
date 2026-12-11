@@ -16,6 +16,22 @@
 }
 @end
 
+namespace Luwow::Gui {
+namespace {
+
+// The window is closing, by close() or the user
+void willClose(Window& window) {
+    window.open = false;
+    if (window.shown) {
+        window.shown = false;
+        windowClosed();
+        window.closed();
+    }
+}
+
+} // namespace
+} // namespace Luwow::Gui
+
 @interface LuwowWindowDelegate : NSObject <NSWindowDelegate>
 @property (nonatomic, assign) Luwow::Gui::Window* owner;
 @end
@@ -23,7 +39,7 @@
 @implementation LuwowWindowDelegate
 - (void)windowWillClose:(NSNotification*)notification {
     (void)notification;
-    if (self.owner) self.owner->willClose();
+    if (self.owner) Luwow::Gui::willClose(*self.owner);
     Luwow::Gui::showKeyWindowMenu();
 }
 
@@ -45,12 +61,11 @@
 
 namespace Luwow::Gui {
 
-std::shared_ptr<ControlNode::Window> ControlNode::Window::create() {
-    return std::make_shared<Gui::Window>();
-}
-
 void* contentViewOf(Control& parent) {
-    if (auto* window = dynamic_cast<Window*>(&parent)) return window->getNativeContentView();
+    if (auto* window = dynamic_cast<Window*>(&parent)) {
+        NSWindow* w = (__bridge NSWindow*)window->nativeWindow;
+        return w ? (__bridge void*)[w contentView] : nullptr;
+    }
     return parent.getNativeHandle();
 }
 
@@ -90,7 +105,7 @@ void Window::destroyNative() {
         }
         if (nativeWindow && open) {
             [(__bridge NSWindow*)nativeWindow close];
-            willClose();
+            willClose(*this);
         }
         if (nativeDelegate) {
             id delegate = (__bridge_transfer id)nativeDelegate;
@@ -121,17 +136,16 @@ void Window::show() {
     showKeyWindowMenu();
 }
 
-void Window::willClose() {
-    open = false;
-    if (shown) {
-        shown = false;
-        windowClosed();
-        closed();
-    }
+void* Window::getNativeHandle() const {
+    return nativeWindow;
 }
 
-void Window::setMenu(void* menu) {
-    nativeMenu = menu;
+bool Window::isOpen() const {
+    return open;
+}
+
+void setMenu(Window& window, void* menu) {
+    window.nativeMenu = menu;
     showKeyWindowMenu();
 }
 
@@ -145,9 +159,9 @@ void showKeyWindowMenu() {
             id delegate = [w delegate];
             if (![delegate isKindOfClass:[LuwowWindowDelegate class]]) continue;
             Window* owner = ((LuwowWindowDelegate*)delegate).owner;
-            if (owner && owner->isOpen() && owner->getMenu()) { chosen = owner; break; }
+            if (owner && owner->isOpen() && owner->nativeMenu) { chosen = owner; break; }
         }
-        NSMenu* menu = (__bridge NSMenu*)(chosen ? chosen->getMenu() : defaultMainMenu());
+        NSMenu* menu = (__bridge NSMenu*)(chosen ? chosen->nativeMenu : defaultMainMenu());
         if ([NSApp mainMenu] != menu) [NSApp setMainMenu:menu];
     }
 }
@@ -158,7 +172,7 @@ void Window::close() {
         return;
     }
     [w close];
-    willClose();
+    willClose(*this);
 }
 
 void Window::setTitle(const std::string& title) {
@@ -203,14 +217,6 @@ void Window::getContentSize(int& width, int& height) const {
     NSSize size = [[w contentView] frame].size;
     width = (int)size.width;
     height = (int)size.height;
-}
-
-void* Window::getNativeContentView() const {
-    NSWindow* w = (__bridge NSWindow*)nativeWindow;
-    if (!w) {
-        return nullptr;
-    }
-    return (__bridge void*)[w contentView];
 }
 
 } // namespace Luwow::Gui

@@ -1,11 +1,9 @@
-#include "TextLabel.h"
+#include "ControlNodes/TextLabel.h"
 #include "Window.h"
 
-namespace Luwow::Gui {
+#include <gtkmm/label.h>
 
-std::shared_ptr<ControlNode::TextLabel> ControlNode::TextLabel::create() {
-    return std::make_shared<Gui::TextLabel>();
-}
+namespace Luwow::Gui {
 
 void TextLabel::createNative(Control* parent, size_t position) {
     (void)position;
@@ -21,6 +19,10 @@ void TextLabel::createNative(Control* parent, size_t position) {
 
 void TextLabel::destroyNative() {
     delete label;
+}
+
+void* TextLabel::getNativeHandle() const {
+    return label->gobj();
 }
 
 void TextLabel::setText(const std::string& text) {

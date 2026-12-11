@@ -1,11 +1,9 @@
-#include "Dropdown.h"
+#include "ControlNodes/Dropdown.h"
 #include "Window.h"
 
-namespace Luwow::Gui {
+#include <gtkmm/comboboxtext.h>
 
-std::shared_ptr<ControlNode::Dropdown> ControlNode::Dropdown::create() {
-    return std::make_shared<Gui::Dropdown>();
-}
+namespace Luwow::Gui {
 
 void Dropdown::createNative(Control* parent, size_t position) {
     (void)position;
@@ -26,6 +24,10 @@ void Dropdown::createNative(Control* parent, size_t position) {
 void Dropdown::destroyNative() {
     changed.disconnect();
     delete combo;
+}
+
+void* Dropdown::getNativeHandle() const {
+    return combo->gobj();
 }
 
 void Dropdown::setItems(const std::vector<std::string>& items) {

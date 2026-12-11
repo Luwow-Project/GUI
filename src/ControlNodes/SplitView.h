@@ -3,16 +3,14 @@
 #include "Control.h"
 #include "Property.h"
 
-namespace Luwow::Gui::ControlNode {
+namespace Luwow::Gui {
 
 // Two Panels side by side, or one above the other when its Orientation is Vertical, with a divider between them that
 // the user drags, resizing both.
-class SplitView : public Control {
+class SplitView final : public Control, public NativeSplitView {
 public:
     static constexpr const char* TypeName = "SplitView";
     static const std::vector<Property<SplitView>>& GetProperties();
-    // Made by the platform, as its kind of SplitView
-    static std::shared_ptr<SplitView> create();
 
     const char* typeName() const override { return TypeName; }
     void pushHandle(lua_State* L) override;
@@ -25,18 +23,23 @@ public:
 
     SplitViewDescriptor properties;
 
-protected:
+    // Its native control's, which the platform defines
+    void createNative(Control* parent, size_t position) override;
+    void destroyNative() override;
+    void* getNativeHandle() const override;
+    void setBounds(int left, int top, int width, int height) override;
+
     // The platform's. Its panels are its own to place, as the platform puts them in it.
-    virtual void setVertical(bool vertical) = 0;
+    void setVertical(bool vertical);
     // 0 for the platform's
-    virtual void setPosition(int position) = 0;
+    void setPosition(int position);
     // The least length along it each panel is given, so the divider can't be dragged or set past them. The first's
     // wins when there isn't room for both.
-    virtual void setMinimums(int first, int second) = 0;
-    virtual int getPosition() const = 0;
+    void setMinimums(int first, int second);
+    int getPosition() const;
 
     // For the platform: the divider moved, as the user dragged it or the split view was laid out
     void positionChanged() { syncFromNative(*this); }
 };
 
-} // namespace Luwow::Gui::ControlNode
+} // namespace Luwow::Gui

@@ -48,7 +48,7 @@ void ApplyCommonPanelSettings(NSSavePanel* panel, const FileDialogDescriptor& de
     }
 }
 
-NSModalResponse RunPanel(NSSavePanel* panel, ControlNode::Window* parent) {
+NSModalResponse RunPanel(NSSavePanel* panel, Window* parent) {
     NSWindow* owner = parent ? (__bridge NSWindow*)parent->getNativeHandle() : nil;
     if (!owner) {
         return [panel runModal];
@@ -65,7 +65,7 @@ NSModalResponse RunPanel(NSSavePanel* panel, ControlNode::Window* parent) {
 
 } // namespace
 
-std::vector<std::string> showNativeFileDialog(const FileDialogDescriptor& descriptor, ControlNode::Window* parent) {
+std::vector<std::string> showNativeFileDialog(const FileDialogDescriptor& descriptor, Window* parent) {
     std::vector<std::string> paths;
 
     @autoreleasepool {

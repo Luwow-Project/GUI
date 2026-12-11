@@ -10,7 +10,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace Luwow::Gui::ControlNode {
+namespace Luwow::Gui {
 
 namespace {
 
@@ -179,4 +179,4 @@ int RibbonGroup::arrange(int height) {
     return inColumn > 0 ? left + columnWidth + Gap + inset[2] : EmptyGroupWidth;
 }
 
-} // namespace Luwow::Gui::ControlNode
+} // namespace Luwow::Gui

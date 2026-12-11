@@ -3,15 +3,13 @@
 #include "Control.h"
 #include "Property.h"
 
-namespace Luwow::Gui::ControlNode {
+namespace Luwow::Gui {
 
 // A push button in a window
-class Button : public Control {
+class Button final : public Control, public NativeButton {
 public:
     static constexpr const char* TypeName = "Button";
     static const std::vector<Property<Button>>& GetProperties();
-    // Made by the platform, as its kind of Button
-    static std::shared_ptr<Button> create();
 
     const char* typeName() const override { return TypeName; }
     void pushHandle(lua_State* L) override;
@@ -21,12 +19,17 @@ public:
 
     ButtonDescriptor properties;
 
-protected:
+    // Its native control's, which the platform defines
+    void createNative(Control* parent, size_t position) override;
+    void destroyNative() override;
+    void* getNativeHandle() const override;
+    void setBounds(int left, int top, int width, int height) override;
+
     // The platform's
-    virtual void setCaption(const std::string& caption) = 0;
+    void setCaption(const std::string& caption);
 
     // For the platform: the user pressed it
     void pressed() { fireFromNative(*this, "OnPressed"); }
 };
 
-} // namespace Luwow::Gui::ControlNode
+} // namespace Luwow::Gui

@@ -1,7 +1,8 @@
-#include "ProgressBar.h"
+#include "ControlNodes/ProgressBar.h"
 #include "Window.h"
 
 #include <glibmm/main.h>
+#include <gtkmm/progressbar.h>
 
 namespace Luwow::Gui {
 
@@ -11,10 +12,6 @@ namespace {
 constexpr unsigned PulseStep = 100;
 
 } // namespace
-
-std::shared_ptr<ControlNode::ProgressBar> ControlNode::ProgressBar::create() {
-    return std::make_shared<Gui::ProgressBar>();
-}
 
 void ProgressBar::createNative(Control* parent, size_t position) {
     (void)position;
@@ -31,6 +28,10 @@ void ProgressBar::createNative(Control* parent, size_t position) {
 void ProgressBar::destroyNative() {
     pulsing.disconnect();
     delete bar;
+}
+
+void* ProgressBar::getNativeHandle() const {
+    return bar->gobj();
 }
 
 void ProgressBar::setValue(double value) {

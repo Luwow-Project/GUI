@@ -1,17 +1,41 @@
-#include "ListView.h"
+#include "ControlNodes/ListView.h"
 #include "Window.h"
+
+#include <gtkmm/scrolledwindow.h>
+#include <gtkmm/treestore.h>
+#include <gtkmm/treeview.h>
 
 namespace Luwow::Gui {
 
-std::shared_ptr<ControlNode::ListView> ControlNode::ListView::create() {
-    return std::make_shared<Gui::ListView>();
+namespace {
+
+struct Columns : Gtk::TreeModelColumnRecord {
+    Gtk::TreeModelColumn<Glib::ustring> text;
+    Columns() { add(text); }
+};
+
+// Every list's, made once and kept: at exit GTK may already be gone
+const Columns& columns() {
+    static const Columns* made = new Columns();
+    return *made;
 }
+
+void insertItems(Gtk::TreeStore& store, const std::vector<ListItem>& items, const Gtk::TreeIter* parent) {
+    for (const ListItem& item : items) {
+        Gtk::TreeIter row = parent ? store.append((*parent)->children()) : store.append();
+        (*row)[columns().text] = item.Text;
+        insertItems(store, item.Children, &row);
+    }
+}
+
+} // namespace
 
 void ListView::createNative(Control* parent, size_t position) {
     (void)position;
-    store = Gtk::TreeStore::create(columns);
-    treeView = Gtk::manage(new Gtk::TreeView(store));
-    treeView->append_column("", columns.text);
+    Glib::RefPtr<Gtk::TreeStore> model = Gtk::TreeStore::create(columns());
+    store = model.get();
+    treeView = Gtk::manage(new Gtk::TreeView(model));
+    treeView->append_column("", columns().text);
     treeView->set_headers_visible(false);
     treeView->set_enable_search(false);
 
@@ -35,18 +59,15 @@ void ListView::createNative(Control* parent, size_t position) {
     });
 }
 
+// The store goes with its tree view
 void ListView::destroyNative() {
     changed.disconnect();
     delete scrolled;
-    store.reset();
+    store = nullptr;
 }
 
-void ListView::insertItems(const std::vector<ListItem>& items, const Gtk::TreeIter* parent) {
-    for (const ListItem& item : items) {
-        Gtk::TreeIter row = parent ? store->append((*parent)->children()) : store->append();
-        (*row)[columns.text] = item.Text;
-        insertItems(item.Children, &row);
-    }
+void* ListView::getNativeHandle() const {
+    return treeView->gobj();
 }
 
 void ListView::setItems(const std::vector<ListItem>& items) {
@@ -55,7 +76,7 @@ void ListView::setItems(const std::vector<ListItem>& items) {
     bool tree = false;
     for (const ListItem& item : items) tree = tree || !item.Children.empty();
     treeView->set_show_expanders(tree);
-    insertItems(items, nullptr);
+    insertItems(*store, items, nullptr);
     updating = false;
 }
 

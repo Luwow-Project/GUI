@@ -1,6 +1,6 @@
 #import <Cocoa/Cocoa.h>
 
-#include "ListView.h"
+#include "ControlNodes/ListView.h"
 #include "Window.h"
 #include <stdexcept>
 
@@ -54,7 +54,7 @@
 
 - (void)outlineViewSelectionDidChange:(NSNotification*)notification {
     (void)notification;
-    if (self.cppList) self.cppList->selectionDidChange();
+    if (self.cppList && !self.cppList->updating) self.cppList->selectionChanged();
 }
 @end
 
@@ -74,10 +74,6 @@ NSArray<LuwowListNode*>* makeNodes(const std::vector<ListItem>& items) {
 }
 
 } // namespace
-
-std::shared_ptr<ControlNode::ListView> ControlNode::ListView::create() {
-    return std::make_shared<Gui::ListView>();
-}
 
 void ListView::createNative(Control* parent, size_t position) {
     (void)position;
@@ -150,6 +146,10 @@ void ListView::destroyNative() {
             (void)scroll;
         }
     }
+}
+
+void* ListView::getNativeHandle() const {
+    return nativeOutline;
 }
 
 void ListView::setItems(const std::vector<ListItem>& items) {

@@ -34,10 +34,6 @@ void* defaultMainMenu() {
     return mainMenu;
 }
 
-std::shared_ptr<ControlNode::MenuBar> ControlNode::MenuBar::create() {
-    return std::make_shared<Gui::MenuBar>();
-}
-
 // Its parent is its window
 void MenuBar::createNative(Control* parent, size_t position) {
     (void)position;
@@ -45,23 +41,27 @@ void MenuBar::createNative(Control* parent, size_t position) {
     @autoreleasepool {
         nativeMainMenu = (__bridge_retained void*)newMainMenu();
     }
-    window->setMenu(nativeMainMenu);
+    setMenu(*window, nativeMainMenu);
 }
 
 // The menu bar shows another menu before this one is released
 void MenuBar::destroyNative() {
     @autoreleasepool {
-        if (window->getMenu() == nativeMainMenu) window->setMenu(nullptr);
+        if (window->nativeMenu == nativeMainMenu) setMenu(*window, nullptr);
         id menu = (__bridge_transfer id)nativeMainMenu;
         nativeMainMenu = nullptr;
         (void)menu;
     }
 }
 
+void* MenuBar::getNativeHandle() const {
+    return nativeMainMenu;
+}
+
 // The application menu comes first, so the bar's menus start after it
-void MenuBar::insertMenu(size_t index, Menu& menu) {
-    NSMenu* mainMenu = (__bridge NSMenu*)nativeMainMenu;
-    NSMenuItem* topItem = (__bridge NSMenuItem*)menu.getNativeTopItem();
+void insertMenu(MenuBar& bar, size_t index, Menu& menu) {
+    NSMenu* mainMenu = (__bridge NSMenu*)bar.nativeMainMenu;
+    NSMenuItem* topItem = (__bridge NSMenuItem*)menu.nativeTopItem;
     [mainMenu insertItem:topItem atIndex:(NSInteger)index + 1];
 }
 

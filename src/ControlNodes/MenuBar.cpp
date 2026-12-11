@@ -2,7 +2,7 @@
 #include "Handle.h"
 #include "Menu.h"
 
-namespace Luwow::Gui::ControlNode {
+namespace Luwow::Gui {
 
 const std::vector<Property<MenuBar>>& MenuBar::GetProperties() {
     static const std::vector<Property<MenuBar>> properties;
@@ -21,4 +21,4 @@ void MenuBar::readProperties(lua_State* L, int index) {
     readDescriptor<MenuBar>(L, index, properties);
 }
 
-} // namespace Luwow::Gui::ControlNode
+} // namespace Luwow::Gui

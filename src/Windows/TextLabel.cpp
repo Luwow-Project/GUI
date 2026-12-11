@@ -1,17 +1,13 @@
 #include <windows.h>
-#include "TextLabel.h"
+#include "ControlNodes/TextLabel.h"
 #include "Window.h"
 #include <stdexcept>
 
 namespace Luwow::Gui {
 
-std::shared_ptr<ControlNode::TextLabel> ControlNode::TextLabel::create() {
-    return std::make_shared<Gui::TextLabel>();
-}
-
 void TextLabel::createNative(Control* parent, size_t position) {
     (void)position;
-    window = windowOf(*parent);
+    window = Window::containing(*parent);
 
     HWND hParent = hostOf(*parent);
     hLabel = CreateWindowExA(
@@ -35,6 +31,10 @@ void TextLabel::createNative(Control* parent, size_t position) {
 
 void TextLabel::destroyNative() {
     if (window->isOpen()) DestroyWindow(hLabel);
+}
+
+void* TextLabel::getNativeHandle() const {
+    return hLabel;
 }
 
 void TextLabel::setText(const std::string& text) {

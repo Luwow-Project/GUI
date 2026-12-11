@@ -1,6 +1,6 @@
 #import <Cocoa/Cocoa.h>
 
-#include "TextBox.h"
+#include "ControlNodes/TextBox.h"
 #include "Window.h"
 #include <stdexcept>
 
@@ -11,8 +11,8 @@
 @implementation LuwowTextBoxDelegate
 - (void)controlTextDidChange:(NSNotification*)notification {
     (void)notification;
-    if (self.cppTextBox) {
-        self.cppTextBox->textDidChange();
+    if (self.cppTextBox && !self.cppTextBox->updating) {
+        self.cppTextBox->textChanged();
     }
 }
 
@@ -25,10 +25,6 @@
 @end
 
 namespace Luwow::Gui {
-
-std::shared_ptr<ControlNode::TextBox> ControlNode::TextBox::create() {
-    return std::make_shared<Gui::TextBox>();
-}
 
 void TextBox::createNative(Control* parent, size_t position) {
     (void)position;
@@ -78,6 +74,10 @@ void TextBox::destroyNative() {
     }
 }
 
+void* TextBox::getNativeHandle() const {
+    return nativeField;
+}
+
 void TextBox::setText(const std::string& text) {
     NSTextField* field = (__bridge NSTextField*)nativeField;
     updating = true;
@@ -97,10 +97,6 @@ void TextBox::setBounds(int left, int top, int width, int height) {
     NSTextField* field = (__bridge NSTextField*)nativeField;
     [field setFrame:NSMakeRect(left, top, width, height)];
     fitView(nativeField);
-}
-
-void TextBox::textDidChange() {
-    if (!updating) textChanged();
 }
 
 } // namespace Luwow::Gui

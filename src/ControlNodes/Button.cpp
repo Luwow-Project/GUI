@@ -1,7 +1,7 @@
 #include "Button.h"
 #include "Handle.h"
 
-namespace Luwow::Gui::ControlNode {
+namespace Luwow::Gui {
 
 const std::vector<Property<Button>>& Button::GetProperties() {
     static const std::vector<Property<Button>> properties = withDefaultTextProperties<Button>({
@@ -20,4 +20,4 @@ void Button::readProperties(lua_State* L, int index) {
     readDescriptor<Button>(L, index, properties);
 }
 
-} // namespace Luwow::Gui::ControlNode
+} // namespace Luwow::Gui

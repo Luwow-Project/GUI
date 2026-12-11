@@ -13,10 +13,6 @@ namespace Luwow::Gui {
 
 // RibbonTab
 
-std::shared_ptr<ControlNode::RibbonTab> ControlNode::RibbonTab::create() {
-    return std::make_shared<Gui::RibbonTab>();
-}
-
 void RibbonTab::createNative(Control* parent, size_t position) {
     ribbon = static_cast<Ribbon*>(parent);
     @autoreleasepool {
@@ -27,7 +23,7 @@ void RibbonTab::createNative(Control* parent, size_t position) {
         nativePage = (__bridge_retained void*)page;
         nativeItem = (__bridge_retained void*)item;
     }
-    ribbon->insertTab(position, *this);
+    insertTab(*ribbon, position, *this);
 }
 
 void RibbonTab::destroyNative() {
@@ -39,7 +35,11 @@ void RibbonTab::destroyNative() {
         if ([item tabView]) [[item tabView] removeTabViewItem:item];
         (void)page;
     }
-    if (ribbon->created) ribbon->removeTab(*this);
+    if (ribbon->created) removeTab(*ribbon, *this);
+}
+
+void* RibbonTab::getNativeHandle() const {
+    return nativePage;
 }
 
 void RibbonTab::setTitle(const std::string& title) {
@@ -48,14 +48,30 @@ void RibbonTab::setTitle(const std::string& title) {
 
 // RibbonGroup
 
-std::shared_ptr<ControlNode::RibbonGroup> ControlNode::RibbonGroup::create() {
-    return std::make_shared<Gui::RibbonGroup>();
-}
-
 // Its tab places it
 void RibbonGroup::createNative(Control* parent, size_t position) {
     (void)position;
     frame.create(*parent, properties.Title, 0, 0, 0, 0);
+}
+
+void RibbonGroup::destroyNative() {
+    frame.destroy();
+}
+
+void* RibbonGroup::getNativeHandle() const {
+    return frame.getView();
+}
+
+void RibbonGroup::setBounds(int left, int top, int width, int height) {
+    frame.setBounds(left, top, width, height);
+}
+
+void RibbonGroup::setTitle(const std::string& title) {
+    frame.setTitle(title);
+}
+
+void RibbonGroup::getContentInset(int& left, int& top, int& right, int& bottom) const {
+    frame.getContentInset(left, top, right, bottom);
 }
 
 } // namespace Luwow::Gui

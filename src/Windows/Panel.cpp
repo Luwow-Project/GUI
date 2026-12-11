@@ -2,7 +2,7 @@
 #include <windows.h>
 #include <uxtheme.h>
 #include <vssym32.h>
-#include "Panel.h"
+#include "ControlNodes/Panel.h"
 #include "Window.h"
 #include "SplitView.h"
 #include <algorithm>
@@ -14,18 +14,49 @@ namespace {
 
 const char* const PanelClass = "LuwowPanel";
 
+LRESULT CALLBACK FrameProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) {
+    auto* frame = (PanelFrame*)GetWindowLongPtr(hWnd, GWLP_USERDATA);
+    if (!frame) return DefWindowProc(hWnd, message, wParam, lParam);
+    switch (message) {
+        // Its controls' notifications, which its window handles
+        case WM_COMMAND:
+        case WM_NOTIFY:
+        case WM_CTLCOLORSTATIC:
+            return SendMessage(frame->window->hWnd, message, wParam, lParam);
+        case WM_PAINT: {
+            PAINTSTRUCT paintStruct = {};
+            HDC dc = BeginPaint(hWnd, &paintStruct);
+            frame->paint(dc);
+            EndPaint(hWnd, &paintStruct);
+            return 0;
+        }
+        case WM_PRINTCLIENT:
+            frame->paint((HDC)wParam);
+            return 0;
+        // Its frame follows its size, the split view's included
+        case WM_SIZE:
+            frame->resized(LOWORD(lParam), HIWORD(lParam));
+            return 0;
+        // Its title is grayed with it
+        case WM_ENABLE:
+            InvalidateRect(hWnd, NULL, TRUE);
+            break;
+    }
+    return DefWindowProc(hWnd, message, wParam, lParam);
+}
+
 } // namespace
 
 // PanelFrame
 
 void PanelFrame::create(Control& parent, const std::string& title, int left, int top, int width, int height) {
-    window = windowOf(parent);
+    window = Window::containing(parent);
     this->title = &title;
 
     static bool registered = [] {
         WNDCLASSEXA panelClass = {};
         panelClass.cbSize = sizeof(WNDCLASSEXA);
-        panelClass.lpfnWndProc = Proc;
+        panelClass.lpfnWndProc = FrameProc;
         panelClass.hInstance = GetModuleHandle(NULL);
         panelClass.hCursor = LoadCursor(NULL, IDC_ARROW);
         panelClass.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
@@ -152,56 +183,39 @@ void PanelFrame::resized(int width, int height) {
     RedrawWindow(hPanel, &bottom, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
 }
 
-LRESULT CALLBACK PanelFrame::Proc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) {
-    auto* frame = (PanelFrame*)GetWindowLongPtr(hWnd, GWLP_USERDATA);
-    if (!frame) return DefWindowProc(hWnd, message, wParam, lParam);
-    switch (message) {
-        // Its controls' notifications, which its window handles
-        case WM_COMMAND:
-        case WM_NOTIFY:
-        case WM_CTLCOLORSTATIC:
-            return SendMessage(frame->window->getHWND(), message, wParam, lParam);
-        case WM_PAINT: {
-            PAINTSTRUCT paintStruct = {};
-            HDC dc = BeginPaint(hWnd, &paintStruct);
-            frame->paint(dc);
-            EndPaint(hWnd, &paintStruct);
-            return 0;
-        }
-        case WM_PRINTCLIENT:
-            frame->paint((HDC)wParam);
-            return 0;
-        // Its frame follows its size, the split view's included
-        case WM_SIZE:
-            frame->resized(LOWORD(lParam), HIWORD(lParam));
-            return 0;
-        // Its title is grayed with it
-        case WM_ENABLE:
-            InvalidateRect(hWnd, NULL, TRUE);
-            break;
-    }
-    return DefWindowProc(hWnd, message, wParam, lParam);
-}
-
 // Panel
-
-std::shared_ptr<ControlNode::Panel> ControlNode::Panel::create() {
-    return std::make_shared<Gui::Panel>();
-}
 
 // A split view's panel is one of its panes
 void Panel::createNative(Control* parent, size_t position) {
     auto* split = dynamic_cast<SplitView*>(parent);
     frame.inSplit = split != nullptr;
     frame.create(*parent, properties.Title, properties.Left, properties.Top, properties.Width, properties.Height);
-    if (split) split->insertPane(position, frame.getHWND());
+    if (split) insertPane(*split, position, frame.getHWND());
 }
 
 void Panel::destroyNative() {
     HWND pane = frame.getHWND();
     frame.destroy();
     auto* split = dynamic_cast<SplitView*>(parent);
-    if (split && split->created) split->removePane(pane);
+    if (split && split->created) removePane(*split, pane);
+}
+
+void* Panel::getNativeHandle() const {
+    return frame.getHWND();
+}
+
+void Panel::setBounds(int left, int top, int width, int height) {
+    frame.setBounds(left, top, width, height);
+}
+
+// Its frame draws the title it has
+void Panel::setTitle(const std::string& title) {
+    (void)title;
+    frame.retitled();
+}
+
+void Panel::getContentInset(int& left, int& top, int& right, int& bottom) const {
+    frame.getContentInset(left, top, right, bottom);
 }
 
 } // namespace Luwow::Gui

@@ -14,7 +14,7 @@
 
 namespace Luwow::Gui {
 
-// A property of ControlNode N.
+// A property of the kind of control N.
 template <typename N>
 struct Property {
     using Descriptor = decltype(std::declval<N&>().properties);
@@ -121,7 +121,7 @@ Property<N> readOnly(Property<N> property) {
     return property;
 }
 
-// Default properties of a ControlNode.
+// Default properties of a kind of control.
 template <typename N>
 std::vector<Property<N>> withDefaultProperties(std::vector<Property<N>> properties) {
     auto applyBounds = [](N& control) {
@@ -139,7 +139,7 @@ std::vector<Property<N>> withDefaultProperties(std::vector<Property<N>> properti
     return properties;
 }
 
-// Default text properties of a ControlNode.
+// Default text properties of a kind of control.
 template <typename N>
 std::vector<Property<N>> withDefaultTextProperties(std::vector<Property<N>> properties) {
     properties.push_back(countProperty<N, &DefaultDescriptor::TextSize>("TextSize", [](N& control) {

@@ -17,21 +17,110 @@ int dividerSize() {
     return GetSystemMetrics(SM_CXSIZEFRAME) + GetSystemMetrics(SM_CXPADDEDBORDER);
 }
 
-} // namespace
-
-std::shared_ptr<ControlNode::SplitView> ControlNode::SplitView::create() {
-    return std::make_shared<Gui::SplitView>();
+// The split view's width, or height when it's vertical
+int length(const SplitView& split) {
+    RECT client = {};
+    GetClientRect(split.hSplit, &client);
+    return split.properties.Vertical ? client.bottom : client.right;
 }
+
+// Where the divider can be, from the first panel's minimum to the second's
+void bounds(const SplitView& split, int& lowest, int& highest) {
+    int available = std::max(0, length(split) - dividerSize());
+    lowest = std::min(std::max(0, split.properties.MinimumFirst), available);
+    highest = std::max(lowest, available - std::max(0, split.properties.MinimumSecond));
+}
+
+// Whether the point of its client area is on the divider, only between two panels
+bool onDivider(const SplitView& split, POINT point) {
+    if (split.panes.size() < 2) return false;
+    int along = split.properties.Vertical ? point.y : point.x;
+    int divider = split.getPosition();
+    return along >= divider && along < divider + dividerSize();
+}
+
+// Places the panels on either side of the divider. One panel fills it.
+void layout(SplitView& split) {
+    if (!split.window->isOpen()) return;
+    RECT client = {};
+    GetClientRect(split.hSplit, &client);
+    if (split.panes.size() == 1) {
+        MoveWindow(split.panes[0], 0, 0, client.right, client.bottom, TRUE);
+        return;
+    }
+    if (split.panes.size() < 2) return;
+    int first = split.getPosition();
+    int second = first + dividerSize();
+    if (split.properties.Vertical) {
+        MoveWindow(split.panes[0], 0, 0, client.right, first, TRUE);
+        MoveWindow(split.panes[1], 0, second, client.right, std::max(0, (int)client.bottom - second), TRUE);
+    } else {
+        MoveWindow(split.panes[0], 0, 0, first, client.bottom, TRUE);
+        MoveWindow(split.panes[1], second, 0, std::max(0, (int)client.right - second), client.bottom, TRUE);
+    }
+    if (first == split.reported) return;
+    split.reported = first;
+    split.positionChanged();
+}
+
+// What positionChanged runs may remove the split view, so it's called last
+void dragTo(SplitView& split, POINT point) {
+    int along = split.properties.Vertical ? point.y : point.x;
+    int lowest = 0;
+    int highest = 0;
+    bounds(split, lowest, highest);
+    int moved = std::clamp(along - split.grip, lowest, highest);
+    if (moved == split.getPosition()) return;
+    split.position = moved;
+    layout(split);
+}
+
+LRESULT CALLBACK SplitProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) {
+    auto* split = (SplitView*)GetWindowLongPtr(hWnd, GWLP_USERDATA);
+    if (!split) return DefWindowProc(hWnd, message, wParam, lParam);
+    switch (message) {
+        case WM_SIZE:
+            layout(*split);
+            return 0;
+        case WM_SETCURSOR: {
+            POINT point = {};
+            GetCursorPos(&point);
+            ScreenToClient(hWnd, &point);
+            if ((HWND)wParam != hWnd || (split->grip < 0 && !onDivider(*split, point))) break;
+            SetCursor(LoadCursor(NULL, split->properties.Vertical ? IDC_SIZENS : IDC_SIZEWE));
+            return TRUE;
+        }
+        case WM_LBUTTONDOWN: {
+            POINT point = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
+            if (!onDivider(*split, point)) break;
+            split->grip = (split->properties.Vertical ? point.y : point.x) - split->getPosition();
+            SetCapture(hWnd);
+            return 0;
+        }
+        case WM_MOUSEMOVE:
+            if (split->grip >= 0) dragTo(*split, { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) });
+            return 0;
+        case WM_LBUTTONUP:
+            if (split->grip >= 0) ReleaseCapture();
+            return 0;
+        case WM_CAPTURECHANGED:
+            split->grip = -1;
+            return 0;
+    }
+    return DefWindowProc(hWnd, message, wParam, lParam);
+}
+
+} // namespace
 
 void SplitView::createNative(Control* parent, size_t index) {
     (void)index;
-    window = windowOf(*parent);
+    window = Window::containing(*parent);
     position = properties.DividerPosition;
 
     static bool registered = [] {
         WNDCLASSEXA splitClass = {};
         splitClass.cbSize = sizeof(WNDCLASSEXA);
-        splitClass.lpfnWndProc = Proc;
+        splitClass.lpfnWndProc = SplitProc;
         splitClass.hInstance = GetModuleHandle(NULL);
         splitClass.hCursor = LoadCursor(NULL, IDC_ARROW);
         // The divider is what's left showing between the panels
@@ -67,137 +156,50 @@ void SplitView::destroyNative() {
     DestroyWindow(hSplit);
 }
 
-void SplitView::setVertical(bool vertical) {
-    (void)vertical;
-    layout();
-}
-
-void SplitView::setPosition(int position) {
-    int lowest = 0;
-    int highest = 0;
-    bounds(lowest, highest);
-    this->position = position > 0 && length() > 0 ? std::max(1, std::clamp(position, lowest, highest)) : position;
-    layout();
-}
-
-void SplitView::setMinimums(int first, int second) {
-    (void)first;
-    (void)second;
-    layout();
-}
-
-int SplitView::getPosition() const {
-    int lowest = 0;
-    int highest = 0;
-    bounds(lowest, highest);
-    int available = std::max(0, length() - dividerSize());
-    return std::clamp(position > 0 ? position : available / 2, lowest, highest);
-}
-
-void SplitView::bounds(int& lowest, int& highest) const {
-    int available = std::max(0, length() - dividerSize());
-    lowest = std::min(std::max(0, properties.MinimumFirst), available);
-    highest = std::max(lowest, available - std::max(0, properties.MinimumSecond));
+void* SplitView::getNativeHandle() const {
+    return hSplit;
 }
 
 void SplitView::setBounds(int left, int top, int width, int height) {
     if (window->isOpen()) MoveWindow(hSplit, left, top, width, height, TRUE);
 }
 
-void SplitView::insertPane(size_t index, HWND pane) {
-    index = std::min(index, panes.size());
-    panes.insert(panes.begin() + (std::ptrdiff_t)index, pane);
-    layout();
+void SplitView::setVertical(bool vertical) {
+    (void)vertical;
+    layout(*this);
 }
 
-void SplitView::removePane(HWND pane) {
-    panes.erase(std::remove(panes.begin(), panes.end(), pane), panes.end());
-    layout();
-}
-
-int SplitView::length() const {
-    RECT client = {};
-    GetClientRect(hSplit, &client);
-    return properties.Vertical ? client.bottom : client.right;
-}
-
-// Only between two panels
-bool SplitView::onDivider(POINT point) const {
-    if (panes.size() < 2) return false;
-    int along = properties.Vertical ? point.y : point.x;
-    int divider = getPosition();
-    return along >= divider && along < divider + dividerSize();
-}
-
-// One panel fills it
-void SplitView::layout() {
-    if (!window->isOpen()) return;
-    RECT client = {};
-    GetClientRect(hSplit, &client);
-    if (panes.size() == 1) {
-        MoveWindow(panes[0], 0, 0, client.right, client.bottom, TRUE);
-        return;
-    }
-    if (panes.size() < 2) return;
-    int first = getPosition();
-    int second = first + dividerSize();
-    if (properties.Vertical) {
-        MoveWindow(panes[0], 0, 0, client.right, first, TRUE);
-        MoveWindow(panes[1], 0, second, client.right, std::max(0, (int)client.bottom - second), TRUE);
-    } else {
-        MoveWindow(panes[0], 0, 0, first, client.bottom, TRUE);
-        MoveWindow(panes[1], second, 0, std::max(0, (int)client.right - second), client.bottom, TRUE);
-    }
-    if (first == reported) return;
-    reported = first;
-    positionChanged();
-}
-
-// What positionChanged runs may remove the split view, so it's called last
-void SplitView::dragTo(POINT point) {
-    int along = properties.Vertical ? point.y : point.x;
+void SplitView::setPosition(int position) {
     int lowest = 0;
     int highest = 0;
-    bounds(lowest, highest);
-    int moved = std::clamp(along - grip, lowest, highest);
-    if (moved == getPosition()) return;
-    position = moved;
-    layout();
+    bounds(*this, lowest, highest);
+    this->position = position > 0 && length(*this) > 0 ? std::max(1, std::clamp(position, lowest, highest)) : position;
+    layout(*this);
 }
 
-LRESULT CALLBACK SplitView::Proc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) {
-    auto* split = (SplitView*)GetWindowLongPtr(hWnd, GWLP_USERDATA);
-    if (!split) return DefWindowProc(hWnd, message, wParam, lParam);
-    switch (message) {
-        case WM_SIZE:
-            split->layout();
-            return 0;
-        case WM_SETCURSOR: {
-            POINT point = {};
-            GetCursorPos(&point);
-            ScreenToClient(hWnd, &point);
-            if ((HWND)wParam != hWnd || (split->grip < 0 && !split->onDivider(point))) break;
-            SetCursor(LoadCursor(NULL, split->properties.Vertical ? IDC_SIZENS : IDC_SIZEWE));
-            return TRUE;
-        }
-        case WM_LBUTTONDOWN: {
-            POINT point = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
-            if (!split->onDivider(point)) break;
-            split->grip = (split->properties.Vertical ? point.y : point.x) - split->getPosition();
-            SetCapture(hWnd);
-            return 0;
-        }
-        case WM_MOUSEMOVE:
-            if (split->grip >= 0) split->dragTo({ GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) });
-            return 0;
-        case WM_LBUTTONUP:
-            if (split->grip >= 0) ReleaseCapture();
-            return 0;
-        case WM_CAPTURECHANGED:
-            split->grip = -1;
-            return 0;
-    }
-    return DefWindowProc(hWnd, message, wParam, lParam);
+void SplitView::setMinimums(int first, int second) {
+    (void)first;
+    (void)second;
+    layout(*this);
+}
+
+int SplitView::getPosition() const {
+    int lowest = 0;
+    int highest = 0;
+    bounds(*this, lowest, highest);
+    int available = std::max(0, length(*this) - dividerSize());
+    return std::clamp(position > 0 ? position : available / 2, lowest, highest);
+}
+
+void insertPane(SplitView& split, size_t index, HWND pane) {
+    index = std::min(index, split.panes.size());
+    split.panes.insert(split.panes.begin() + (std::ptrdiff_t)index, pane);
+    layout(split);
+}
+
+void removePane(SplitView& split, HWND pane) {
+    split.panes.erase(std::remove(split.panes.begin(), split.panes.end(), pane), split.panes.end());
+    layout(split);
 }
 
 } // namespace Luwow::Gui

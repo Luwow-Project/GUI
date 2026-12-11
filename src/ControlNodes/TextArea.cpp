@@ -1,7 +1,7 @@
 #include "TextArea.h"
 #include "Handle.h"
 
-namespace Luwow::Gui::ControlNode {
+namespace Luwow::Gui {
 
 const std::vector<Property<TextArea>>& TextArea::GetProperties() {
     static const std::vector<Property<TextArea>> properties = withDefaultTextProperties<TextArea>({
@@ -26,4 +26,4 @@ void TextArea::sync(lua_State* L) {
     fireChanges(L, *this, before);
 }
 
-} // namespace Luwow::Gui::ControlNode
+} // namespace Luwow::Gui

@@ -3,15 +3,13 @@
 #include "Control.h"
 #include "Property.h"
 
-namespace Luwow::Gui::ControlNode {
+namespace Luwow::Gui {
 
 // A multi-line text field in a window
-class TextArea : public Control {
+class TextArea final : public Control, public NativeTextArea {
 public:
     static constexpr const char* TypeName = "TextArea";
     static const std::vector<Property<TextArea>>& GetProperties();
-    // Made by the platform, as its kind of TextArea
-    static std::shared_ptr<TextArea> create();
 
     const char* typeName() const override { return TypeName; }
     void pushHandle(lua_State* L) override;
@@ -21,13 +19,18 @@ public:
 
     TextAreaDescriptor properties;
 
-protected:
+    // Its native control's, which the platform defines
+    void createNative(Control* parent, size_t position) override;
+    void destroyNative() override;
+    void* getNativeHandle() const override;
+    void setBounds(int left, int top, int width, int height) override;
+
     // The platform's
-    virtual void setText(const std::string& text) = 0;
-    virtual std::string getText() const = 0;
+    void setText(const std::string& text);
+    std::string getText() const;
 
     // For the platform: the user changed the text
     void textChanged() { syncFromNative(*this); }
 };
 
-} // namespace Luwow::Gui::ControlNode
+} // namespace Luwow::Gui

@@ -3,7 +3,7 @@
 #include "MenuBar.h"
 #include "Handle.h"
 
-namespace Luwow::Gui::ControlNode {
+namespace Luwow::Gui {
 
 namespace {
 
@@ -113,4 +113,4 @@ void Window::readBounds() {
     getContentSize(properties.ContentWidth, properties.ContentHeight);
 }
 
-} // namespace Luwow::Gui::ControlNode
+} // namespace Luwow::Gui

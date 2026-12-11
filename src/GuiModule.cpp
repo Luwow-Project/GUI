@@ -40,10 +40,10 @@ int createComponentNow(lua_State* L) {
 // gui.showFileDialog(descriptor, parent?), the chosen paths, nil when it's cancelled
 int showFileDialogNow(lua_State* L) {
     FileDialogDescriptor descriptor = getFileDialogDescriptor(L, 1);
-    ControlNode::Window* parent = nullptr;
+    Window* parent = nullptr;
     if (!lua_isnoneornil(L, 2)) {
-        parent = dynamic_cast<ControlNode::Window*>(controlArg(L, 2).get());
-        if (!parent) luaL_typeerror(L, 2, ControlNode::Window::TypeName);
+        parent = dynamic_cast<Window*>(controlArg(L, 2).get());
+        if (!parent) luaL_typeerror(L, 2, Window::TypeName);
     }
     std::vector<std::string> paths = showNativeFileDialog(descriptor, parent);
     if (paths.empty()) {

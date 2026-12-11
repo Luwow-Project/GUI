@@ -1,6 +1,6 @@
 #import <Cocoa/Cocoa.h>
 
-#include "Checkbox.h"
+#include "ControlNodes/Checkbox.h"
 #include "Window.h"
 #include <stdexcept>
 
@@ -16,10 +16,6 @@
 @end
 
 namespace Luwow::Gui {
-
-std::shared_ptr<ControlNode::Checkbox> ControlNode::Checkbox::create() {
-    return std::make_shared<Gui::Checkbox>();
-}
 
 void Checkbox::createNative(Control* parent, size_t position) {
     (void)position;
@@ -66,6 +62,10 @@ void Checkbox::destroyNative() {
             (void)button;
         }
     }
+}
+
+void* Checkbox::getNativeHandle() const {
+    return nativeButton;
 }
 
 void Checkbox::setCaption(const std::string& caption) {

@@ -3,15 +3,13 @@
 #include "Control.h"
 #include "Property.h"
 
-namespace Luwow::Gui::ControlNode {
+namespace Luwow::Gui {
 
 // An item of a menu
-class MenuItem : public Control {
+class MenuItem final : public Control, public NativeMenuItem {
 public:
     static constexpr const char* TypeName = "MenuItem";
     static const std::vector<Property<MenuItem>>& GetProperties();
-    // Made by the platform, as its kind of MenuItem
-    static std::shared_ptr<MenuItem> create();
 
     const char* typeName() const override { return TypeName; }
     void pushHandle(lua_State* L) override;
@@ -20,12 +18,16 @@ public:
 
     MenuItemDescriptor properties;
 
-protected:
+    // Its native control's, which the platform defines
+    void createNative(Control* parent, size_t position) override;
+    void destroyNative() override;
+    void* getNativeHandle() const override;
+
     // The platform's
-    virtual void setTitle(const std::string& title) = 0;
+    void setTitle(const std::string& title);
 
     // For the platform: the user picked it
     void selected() { fireFromNative(*this, "OnSelected"); }
 };
 
-} // namespace Luwow::Gui::ControlNode
+} // namespace Luwow::Gui

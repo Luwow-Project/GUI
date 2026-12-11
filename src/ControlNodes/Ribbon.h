@@ -3,15 +3,13 @@
 #include "Control.h"
 #include "Property.h"
 
-namespace Luwow::Gui::ControlNode {
+namespace Luwow::Gui {
 
 // Native tabs in a window, showing the page of the one selected, whose groups of controls it lays out. Its children are RibbonTabs.
-class Ribbon : public Control {
+class Ribbon final : public Control, public NativeRibbon {
 public:
     static constexpr const char* TypeName = "Ribbon";
     static const std::vector<Property<Ribbon>>& GetProperties();
-    // Made by the platform, as its kind of Ribbon
-    static std::shared_ptr<Ribbon> create();
 
     const char* typeName() const override { return TypeName; }
     void pushHandle(lua_State* L) override;
@@ -25,15 +23,19 @@ public:
 
     RibbonDescriptor properties;
 
-    // The platform's: the size of the area a page has below the tabs, which a tab lays its groups out in
-    virtual void getPageSize(int& width, int& height) const = 0;
+    // Its native control's, which the platform defines
+    void createNative(Control* parent, size_t position) override;
+    void destroyNative() override;
+    void* getNativeHandle() const override;
+    void setBounds(int left, int top, int width, int height) override;
 
-protected:
     // The platform's. Its tabs' pages are its own to place, as the platform puts them in it.
+    // The size of the area a page has below the tabs, which a tab lays its groups out in
+    void getPageSize(int& width, int& height) const;
     // 0-based, kept within its tabs
-    virtual void setSelected(int index) = 0;
+    void setSelected(int index);
     // 0-based, -1 while it has no tabs
-    virtual int getSelected() const = 0;
+    int getSelected() const;
 
     // For the platform
     // Another tab is selected, by the user or as tabs were put in or taken out
@@ -45,12 +47,10 @@ protected:
 };
 
 // One of a ribbon's tabs, its Title on the tab, with a page its RibbonGroups are put on side by side from its left, as tall as the page
-class RibbonTab : public Control {
+class RibbonTab final : public Control, public NativeRibbonTab {
 public:
     static constexpr const char* TypeName = "RibbonTab";
     static const std::vector<Property<RibbonTab>>& GetProperties();
-    // Made by the platform, as its kind of RibbonTab
-    static std::shared_ptr<RibbonTab> create();
 
     const char* typeName() const override { return TypeName; }
     void pushHandle(lua_State* L) override;
@@ -63,21 +63,23 @@ public:
 
     RibbonTabDescriptor properties;
 
-protected:
+    // Its native control's, which the platform defines
+    void createNative(Control* parent, size_t position) override;
+    void destroyNative() override;
+    void* getNativeHandle() const override;
+
     // The platform's
-    virtual void setTitle(const std::string& title) = 0;
+    void setTitle(const std::string& title);
 };
 
 // A native frame with its Title on a ribbon's page, holding controls laid out left to right at their Size from its
 // top left inside, in order.
-class RibbonGroup : public Control {
+class RibbonGroup final : public Control, public NativeRibbonGroup {
 public:
     static constexpr const char* TypeName = "RibbonGroup";
     static const std::vector<Property<RibbonGroup>>& GetProperties();
     // Whether child is a control a group holds
     static bool holds(const Control& child);
-    // Made by the platform, as its kind of RibbonGroup
-    static std::shared_ptr<RibbonGroup> create();
 
     const char* typeName() const override { return TypeName; }
     void pushHandle(lua_State* L) override;
@@ -91,11 +93,16 @@ public:
 
     RibbonGroupDescriptor properties;
 
-protected:
+    // Its native control's, which the platform defines
+    void createNative(Control* parent, size_t position) override;
+    void destroyNative() override;
+    void* getNativeHandle() const override;
+    void setBounds(int left, int top, int width, int height) override;
+
     // The platform's, for a frame like a Panel's
-    virtual void setTitle(const std::string& title) = 0;
+    void setTitle(const std::string& title);
     // How far in from each of its edges the inside of its frame is, its title included at the top, in pixels
-    virtual void getContentInset(int& left, int& top, int& right, int& bottom) const = 0;
+    void getContentInset(int& left, int& top, int& right, int& bottom) const;
 };
 
-} // namespace Luwow::Gui::ControlNode
+} // namespace Luwow::Gui

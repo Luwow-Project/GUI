@@ -3,15 +3,13 @@
 #include "Control.h"
 #include "Property.h"
 
-namespace Luwow::Gui::ControlNode {
+namespace Luwow::Gui {
 
 // A list of items in a window, the user picking one
-class Dropdown : public Control {
+class Dropdown final : public Control, public NativeDropdown {
 public:
     static constexpr const char* TypeName = "Dropdown";
     static const std::vector<Property<Dropdown>>& GetProperties();
-    // Made by the platform, as its kind of Dropdown
-    static std::shared_ptr<Dropdown> create();
 
     const char* typeName() const override { return TypeName; }
     void pushHandle(lua_State* L) override;
@@ -21,14 +19,19 @@ public:
 
     DropdownDescriptor properties;
 
-protected:
+    // Its native control's, which the platform defines
+    void createNative(Control* parent, size_t position) override;
+    void destroyNative() override;
+    void* getNativeHandle() const override;
+    void setBounds(int left, int top, int width, int height) override;
+
     // The platform's. The index is 0-based, -1 for no item.
-    virtual void setItems(const std::vector<std::string>& items) = 0;
-    virtual void setSelected(int index) = 0;
-    virtual int getSelected() const = 0;
+    void setItems(const std::vector<std::string>& items);
+    void setSelected(int index);
+    int getSelected() const;
 
     // For the platform: the user picked an item
     void selectionChanged() { syncFromNative(*this); }
 };
 
-} // namespace Luwow::Gui::ControlNode
+} // namespace Luwow::Gui

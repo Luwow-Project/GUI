@@ -1,5 +1,5 @@
 #include <windows.h>
-#include "Dropdown.h"
+#include "ControlNodes/Dropdown.h"
 #include "Window.h"
 #include <stdexcept>
 
@@ -10,15 +10,15 @@ namespace {
 // A combo box's height takes in its list, so the list opens this far below the height asked for
 constexpr int ListHeight = 200;
 
-} // namespace
-
-std::shared_ptr<ControlNode::Dropdown> ControlNode::Dropdown::create() {
-    return std::make_shared<Gui::Dropdown>();
+void notified(Control& control, UINT code) {
+    if (code == CBN_SELCHANGE) static_cast<Dropdown&>(control).selectionChanged();
 }
+
+} // namespace
 
 void Dropdown::createNative(Control* parent, size_t position) {
     (void)position;
-    window = windowOf(*parent);
+    window = Window::containing(*parent);
 
     id = window->registerControl(*this, notified);
 
@@ -50,6 +50,10 @@ void Dropdown::destroyNative() {
     if (window->isOpen()) DestroyWindow(hCombo);
 }
 
+void* Dropdown::getNativeHandle() const {
+    return hCombo;
+}
+
 void Dropdown::setItems(const std::vector<std::string>& items) {
     if (!window->isOpen()) return;
     SendMessageA(hCombo, CB_RESETCONTENT, 0, 0);
@@ -68,10 +72,6 @@ int Dropdown::getSelected() const {
 
 void Dropdown::setBounds(int left, int top, int width, int height) {
     if (window->isOpen()) MoveWindow(hCombo, left, top, width, height + ListHeight, TRUE);
-}
-
-void Dropdown::notified(Control& control, UINT code) {
-    if (code == CBN_SELCHANGE) static_cast<Dropdown&>(control).selectionChanged();
 }
 
 } // namespace Luwow::Gui

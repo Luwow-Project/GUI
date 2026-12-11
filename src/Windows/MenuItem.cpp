@@ -1,19 +1,22 @@
-#include "MenuItem.h"
 #include "Menu.h"
 #include "Window.h"
 #include <stdexcept>
 
 namespace Luwow::Gui {
 
-std::shared_ptr<ControlNode::MenuItem> ControlNode::MenuItem::create() {
-    return std::make_shared<Gui::MenuItem>();
+namespace {
+
+void notified(Control& control, UINT code) {
+    if (code == BN_CLICKED) static_cast<MenuItem&>(control).selected();
 }
 
+} // namespace
+
 void MenuItem::createNative(Control* parent, size_t position) {
-    window = windowOf(*parent);
+    window = Window::containing(*parent);
     id = window->registerControl(*this, notified);
     try {
-        static_cast<Menu*>(parent)->insertItem(position, *this);
+        insertItem(*static_cast<Menu*>(parent), position, *this);
     } catch (...) {
         window->unregisterControl(id);
         throw;
@@ -25,12 +28,12 @@ void MenuItem::destroyNative() {
     if (owner && window->isOpen()) DeleteMenu(owner, id, MF_BYCOMMAND);
 }
 
-void MenuItem::setTitle(const std::string& title) {
-    if (owner && window->isOpen()) ModifyMenuA(owner, id, MF_BYCOMMAND | MF_STRING, id, title.c_str());
+void* MenuItem::getNativeHandle() const {
+    return owner;
 }
 
-void MenuItem::notified(Control& control, UINT code) {
-    if (code == BN_CLICKED) static_cast<MenuItem&>(control).selected();
+void MenuItem::setTitle(const std::string& title) {
+    if (owner && window->isOpen()) ModifyMenuA(owner, id, MF_BYCOMMAND | MF_STRING, id, title.c_str());
 }
 
 } // namespace Luwow::Gui

@@ -1,10 +1,49 @@
 #import <Cocoa/Cocoa.h>
 
 #include "Ribbon.h"
-#include "RibbonTab.h"
 #include "Window.h"
 #include <algorithm>
 #include <stdexcept>
+
+namespace Luwow::Gui {
+namespace {
+
+NSTabView* tabViewOf(void* view) {
+    return (__bridge NSTabView*)view;
+}
+
+// Runs selectionChanged when the tab selected isn't the one it last ran for
+void changed(Ribbon& ribbon) {
+    int selected = ribbon.getSelected();
+    if (selected == ribbon.reported) return;
+    ribbon.reported = selected;
+    ribbon.selectionChanged();
+}
+
+// Selects the tab wanted, kept within its tabs
+void select(Ribbon& ribbon) {
+    int last = (int)ribbon.tabs.size() - 1;
+    if (last >= 0) [tabViewOf(ribbon.nativeView) selectTabViewItemAtIndex:std::clamp(ribbon.wanted, 0, last)];
+    ribbon.selecting = false;
+    changed(ribbon);
+}
+
+// The tab wanted becomes the one selected, once its tabs are first put in, so a tab put in later where a tab past its
+// last was wanted isn't selected
+void settle(Ribbon& ribbon) {
+    if (!ribbon.tabs.empty()) ribbon.wanted = ribbon.getSelected();
+}
+
+// The user picked a tab. A tab's item leaving the tab view selects another before the ribbon hears of it, its items
+// and tabs differing in count meanwhile.
+void picked(Ribbon& ribbon) {
+    if (ribbon.selecting || (int)[tabViewOf(ribbon.nativeView) numberOfTabViewItems] != (int)ribbon.tabs.size()) return;
+    ribbon.wanted = ribbon.getSelected();
+    changed(ribbon);
+}
+
+} // namespace
+} // namespace Luwow::Gui
 
 // The user picking a tab, and the tab view being resized, which lays its groups out again
 @interface LuwowRibbonDelegate : NSObject <NSTabViewDelegate>
@@ -15,7 +54,7 @@
 - (void)tabView:(NSTabView*)tabView didSelectTabViewItem:(NSTabViewItem*)item {
     (void)tabView;
     (void)item;
-    if (self.cppRibbon) self.cppRibbon->picked();
+    if (self.cppRibbon) Luwow::Gui::picked(*self.cppRibbon);
 }
 
 - (void)frameChanged:(NSNotification*)notification {
@@ -25,18 +64,6 @@
 @end
 
 namespace Luwow::Gui {
-
-namespace {
-
-NSTabView* tabViewOf(void* view) {
-    return (__bridge NSTabView*)view;
-}
-
-} // namespace
-
-std::shared_ptr<ControlNode::Ribbon> ControlNode::Ribbon::create() {
-    return std::make_shared<Gui::Ribbon>();
-}
 
 void Ribbon::createNative(Control* parent, size_t position) {
     (void)position;
@@ -79,41 +106,19 @@ void Ribbon::destroyNative() {
     tabs.clear();
 }
 
+void* Ribbon::getNativeHandle() const {
+    return nativeView;
+}
+
 void Ribbon::setBounds(int left, int top, int width, int height) {
     [tabViewOf(nativeView) setFrame:NSMakeRect(left, top, width, height)];
-}
-
-void Ribbon::insertTab(size_t index, RibbonTab& tab) {
-    index = std::min(index, tabs.size());
-    selecting = true;
-    [tabViewOf(nativeView) insertTabViewItem:(__bridge NSTabViewItem*)tab.getItem() atIndex:(NSInteger)index];
-    tabs.insert(tabs.begin() + (std::ptrdiff_t)index, &tab);
-    // The tab selected stays selected when one goes before it. While its tabs are first put in, the one wanted isn't
-    // there yet.
-    if ((int)index <= wanted && wanted < (int)tabs.size() - 1) ++wanted;
-    select();
-}
-
-void Ribbon::removeTab(RibbonTab& tab) {
-    auto found = std::find(tabs.begin(), tabs.end(), &tab);
-    if (found == tabs.end()) return;
-    int index = (int)(found - tabs.begin());
-    tabs.erase(found);
-    if (index < wanted) --wanted;
-    selecting = true;
-    select();
-    settle();
 }
 
 void Ribbon::setSelected(int index) {
     wanted = index;
     selecting = true;
-    select();
-    settle();
-}
-
-void Ribbon::settle() {
-    if (!tabs.empty()) wanted = getSelected();
+    select(*this);
+    settle(*this);
 }
 
 int Ribbon::getSelected() const {
@@ -128,25 +133,25 @@ void Ribbon::getPageSize(int& width, int& height) const {
     height = (int)NSHeight(content);
 }
 
-// A tab's item leaving the tab view selects another before the ribbon hears of it, its items and tabs differing in
-// count meanwhile
-void Ribbon::picked() {
-    if (selecting || (int)[tabViewOf(nativeView) numberOfTabViewItems] != (int)tabs.size()) return;
-    wanted = getSelected();
-    changed();
+void insertTab(Ribbon& ribbon, size_t index, RibbonTab& tab) {
+    index = std::min(index, ribbon.tabs.size());
+    ribbon.selecting = true;
+    [tabViewOf(ribbon.nativeView) insertTabViewItem:(__bridge NSTabViewItem*)tab.nativeItem atIndex:(NSInteger)index];
+    ribbon.tabs.insert(ribbon.tabs.begin() + (std::ptrdiff_t)index, &tab);
+    // The tab selected stays selected when one goes before it. While its tabs are first put in, the one wanted isn't there yet.
+    if ((int)index <= ribbon.wanted && ribbon.wanted < (int)ribbon.tabs.size() - 1) ++ribbon.wanted;
+    select(ribbon);
 }
 
-void Ribbon::select() {
-    if (!tabs.empty()) [tabViewOf(nativeView) selectTabViewItemAtIndex:std::clamp(wanted, 0, (int)tabs.size() - 1)];
-    selecting = false;
-    changed();
-}
-
-void Ribbon::changed() {
-    int selected = getSelected();
-    if (selected == reported) return;
-    reported = selected;
-    selectionChanged();
+void removeTab(Ribbon& ribbon, RibbonTab& tab) {
+    auto found = std::find(ribbon.tabs.begin(), ribbon.tabs.end(), &tab);
+    if (found == ribbon.tabs.end()) return;
+    int index = (int)(found - ribbon.tabs.begin());
+    ribbon.tabs.erase(found);
+    if (index < ribbon.wanted) --ribbon.wanted;
+    ribbon.selecting = true;
+    select(ribbon);
+    settle(ribbon);
 }
 
 } // namespace Luwow::Gui

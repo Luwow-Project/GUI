@@ -1,14 +1,10 @@
 #import <Cocoa/Cocoa.h>
 
-#include "TextLabel.h"
+#include "ControlNodes/TextLabel.h"
 #include "Window.h"
 #include <stdexcept>
 
 namespace Luwow::Gui {
-
-std::shared_ptr<ControlNode::TextLabel> ControlNode::TextLabel::create() {
-    return std::make_shared<Gui::TextLabel>();
-}
 
 void TextLabel::createNative(Control* parent, size_t position) {
     (void)position;
@@ -40,6 +36,10 @@ void TextLabel::destroyNative() {
             [label removeFromSuperview];
         }
     }
+}
+
+void* TextLabel::getNativeHandle() const {
+    return nativeLabel;
 }
 
 void TextLabel::setText(const std::string& text) {

@@ -3,15 +3,13 @@
 #include "Control.h"
 #include "Property.h"
 
-namespace Luwow::Gui::ControlNode {
+namespace Luwow::Gui {
 
 // A single-line text field in a window
-class TextBox : public Control {
+class TextBox final : public Control, public NativeTextBox {
 public:
     static constexpr const char* TypeName = "TextBox";
     static const std::vector<Property<TextBox>>& GetProperties();
-    // Made by the platform, as its kind of TextBox
-    static std::shared_ptr<TextBox> create();
 
     const char* typeName() const override { return TypeName; }
     void pushHandle(lua_State* L) override;
@@ -22,10 +20,15 @@ public:
 
     TextBoxDescriptor properties;
 
-protected:
+    // Its native control's, which the platform defines
+    void createNative(Control* parent, size_t position) override;
+    void destroyNative() override;
+    void* getNativeHandle() const override;
+    void setBounds(int left, int top, int width, int height) override;
+
     // The platform's
-    virtual void setText(const std::string& text) = 0;
-    virtual std::string getText() const = 0;
+    void setText(const std::string& text);
+    std::string getText() const;
 
     // For the platform
     // The user changed the text
@@ -34,4 +37,4 @@ protected:
     void committed(bool enter);
 };
 
-} // namespace Luwow::Gui::ControlNode
+} // namespace Luwow::Gui

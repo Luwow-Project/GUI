@@ -3,15 +3,13 @@
 #include "Control.h"
 #include "Property.h"
 
-namespace Luwow::Gui::ControlNode {
+namespace Luwow::Gui {
 
 // A window, the root of a tree
-class Window : public Control {
+class Window final : public Control, public NativeWindow {
 public:
     static constexpr const char* TypeName = "Window";
     static const std::vector<Property<Window>>& GetProperties();
-    // Made by the platform, as its kind of Window
-    static std::shared_ptr<Window> create();
 
     template <typename H>
     static std::vector<typename H::MethodDef> Methods() {
@@ -37,15 +35,20 @@ public:
 
     WindowDescriptor properties;
 
-protected:
+    // Its native control's, which the platform defines
+    void createNative(Control* parent, size_t position) override;
+    void destroyNative() override;
+    void* getNativeHandle() const override;
+    void setBounds(int left, int top, int width, int height) override;
+
     // The platform's
-    virtual void show() = 0;
-    virtual void close() = 0;
+    void show();
+    void close();
     // Whether the window is still on screen, false once it's closed
-    virtual bool isOpen() const = 0;
-    virtual void setTitle(const std::string& title) = 0;
-    virtual void getBounds(int& left, int& top, int& width, int& height) const = 0;
-    virtual void getContentSize(int& width, int& height) const = 0;
+    bool isOpen() const;
+    void setTitle(const std::string& title);
+    void getBounds(int& left, int& top, int& width, int& height) const;
+    void getContentSize(int& width, int& height) const;
 
     // For the platform
     // Its native window was made: it's kept for the program's life, and its bounds are read from it
@@ -68,4 +71,4 @@ private:
     bool applyingBounds = false;
 };
 
-} // namespace Luwow::Gui::ControlNode
+} // namespace Luwow::Gui

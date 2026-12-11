@@ -23,7 +23,6 @@ elseif(APPLE)
     set(GUI_PLATFORM_EXTENSION .mm)
     find_library(COCOA_FRAMEWORK Cocoa REQUIRED)
     set(GUI_PLATFORM_LIBRARIES ${COCOA_FRAMEWORK})
-    list(APPEND GUI_SOURCES Mac/Mnemonic.h)
 elseif(UNIX)
     # gtkmm 3 has Gtk::MenuBar and a modal Gtk::FileChooserDialog, which match this
     # library's menus and synchronous showFileDialog. gtkmm 4 removed both.
@@ -37,14 +36,15 @@ elseif(UNIX)
     set(GUI_PLATFORM Linux)
     set(GUI_PLATFORM_EXTENSION .cpp)
     set(GUI_PLATFORM_LIBRARIES PkgConfig::GTKMM)
-    list(APPEND GUI_SOURCES Linux/Mnemonic.h)
 endif()
 
-# Each platform implements the same controls, and the main loop in its Platform file
+# Each platform defines the same controls' native methods, and the main loop in its Platform file. Its Natives.h has
+# what each kind of control keeps of its native control, and its other headers what its files share.
 foreach(control Window Button TextLabel TextBox TextArea Dropdown Checkbox ListView Panel SplitView ProgressBar Ribbon RibbonTab MenuBar Menu MenuItem FileDialog)
-    list(APPEND GUI_SOURCES ${GUI_PLATFORM}/${control}${GUI_PLATFORM_EXTENSION} ${GUI_PLATFORM}/${control}.h)
+    list(APPEND GUI_SOURCES ${GUI_PLATFORM}/${control}${GUI_PLATFORM_EXTENSION})
 endforeach()
-list(APPEND GUI_SOURCES ${GUI_PLATFORM}/Platform${GUI_PLATFORM_EXTENSION})
+file(GLOB GUI_PLATFORM_HEADERS ${CMAKE_CURRENT_LIST_DIR}/${GUI_PLATFORM}/*.h)
+list(APPEND GUI_SOURCES ${GUI_PLATFORM}/Platform${GUI_PLATFORM_EXTENSION} ${GUI_PLATFORM_HEADERS})
 
 luwow_add_library(Luwow.Gui
     NAME gui

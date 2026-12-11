@@ -3,7 +3,6 @@
 #include <windows.h>
 #include <commctrl.h>
 #include "Ribbon.h"
-#include "RibbonTab.h"
 #include "Window.h"
 #include <algorithm>
 #include <stdexcept>
@@ -14,15 +13,80 @@ namespace {
 
 const char* const RibbonClass = "LuwowRibbon";
 
-} // namespace
-
-std::shared_ptr<ControlNode::Ribbon> ControlNode::Ribbon::create() {
-    return std::make_shared<Gui::Ribbon>();
+// The area below the tabs, from its client area's top left
+RECT pageArea(const Ribbon& ribbon) {
+    RECT area = {};
+    GetClientRect(ribbon.hRibbon, &area);
+    SendMessageA(ribbon.hTabs, TCM_ADJUSTRECT, FALSE, (LPARAM)&area);
+    return area;
 }
+
+// Sizes the tab control and the pages, showing the selected one's
+void layout(Ribbon& ribbon) {
+    if (!ribbon.window->isOpen()) return;
+    RECT client = {};
+    GetClientRect(ribbon.hRibbon, &client);
+    MoveWindow(ribbon.hTabs, 0, 0, client.right, client.bottom, TRUE);
+    RECT area = pageArea(ribbon);
+    int selected = ribbon.getSelected();
+    for (size_t i = 0; i < ribbon.tabs.size(); ++i) {
+        HWND hPage = (HWND)ribbon.tabs[i]->getNativeHandle();
+        MoveWindow(hPage, area.left, area.top, std::max(0, (int)(area.right - area.left)), std::max(0, (int)(area.bottom - area.top)), TRUE);
+        ShowWindow(hPage, (int)i == selected ? SW_SHOWNA : SW_HIDE);
+    }
+}
+
+// Runs selectionChanged when the tab selected isn't the one it last ran for
+void changed(Ribbon& ribbon) {
+    int selected = ribbon.getSelected();
+    if (selected == ribbon.reported) return;
+    ribbon.reported = selected;
+    ribbon.selectionChanged();
+}
+
+// Selects the tab wanted, kept within its tabs
+void select(Ribbon& ribbon) {
+    if (!ribbon.window->isOpen()) return;
+    if (!ribbon.tabs.empty()) SendMessageA(ribbon.hTabs, TCM_SETCURSEL, std::clamp(ribbon.wanted, 0, (int)ribbon.tabs.size() - 1), 0);
+    layout(ribbon);
+    changed(ribbon);
+}
+
+// The tab wanted becomes the one selected, once its tabs are first put in, so a tab put in later where a tab past its
+// last was wanted isn't selected
+void settle(Ribbon& ribbon) {
+    if (!ribbon.tabs.empty()) ribbon.wanted = ribbon.getSelected();
+}
+
+LRESULT CALLBACK RibbonProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) {
+    auto* ribbon = (Ribbon*)GetWindowLongPtr(hWnd, GWLP_USERDATA);
+    if (!ribbon) return DefWindowProc(hWnd, message, wParam, lParam);
+    switch (message) {
+        case WM_SIZE: {
+            layout(*ribbon);
+            ribbon->resized();
+            return 0;
+        }
+        // The user picked a tab
+        case WM_NOTIFY: {
+            auto* header = reinterpret_cast<NMHDR*>(lParam);
+            if (header->hwndFrom != ribbon->hTabs) break;
+            if (header->code == TCN_SELCHANGE) {
+                ribbon->wanted = ribbon->getSelected();
+                layout(*ribbon);
+                changed(*ribbon);
+            }
+            return 0;
+        }
+    }
+    return DefWindowProc(hWnd, message, wParam, lParam);
+}
+
+} // namespace
 
 void Ribbon::createNative(Control* parent, size_t position) {
     (void)position;
-    window = windowOf(*parent);
+    window = Window::containing(*parent);
     wanted = properties.SelectedTab - 1;
 
     static bool registered = [] {
@@ -30,7 +94,7 @@ void Ribbon::createNative(Control* parent, size_t position) {
         InitCommonControlsEx(&controls);
         WNDCLASSEXA ribbonClass = {};
         ribbonClass.cbSize = sizeof(WNDCLASSEXA);
-        ribbonClass.lpfnWndProc = Proc;
+        ribbonClass.lpfnWndProc = RibbonProc;
         ribbonClass.hInstance = GetModuleHandle(NULL);
         ribbonClass.hCursor = LoadCursor(NULL, IDC_ARROW);
         ribbonClass.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
@@ -86,43 +150,18 @@ void Ribbon::destroyNative() {
     DestroyWindow(hRibbon);
 }
 
+void* Ribbon::getNativeHandle() const {
+    return hRibbon;
+}
+
 void Ribbon::setBounds(int left, int top, int width, int height) {
     if (window->isOpen()) MoveWindow(hRibbon, left, top, width, height, TRUE);
 }
 
-// Its page goes over the tab control
-void Ribbon::insertTab(size_t index, RibbonTab& tab) {
-    index = std::min(index, tabs.size());
-    HWND hPage = (HWND)tab.getNativeHandle();
-    TCITEMA item = {};
-    item.mask = TCIF_TEXT;
-    item.pszText = const_cast<char*>(tab.properties.Title.c_str());
-    SendMessageA(hTabs, TCM_INSERTITEMA, index, (LPARAM)&item);
-    tabs.insert(tabs.begin() + (std::ptrdiff_t)index, &tab);
-    SetWindowPos(hPage, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-    if ((int)index <= wanted && wanted < (int)tabs.size() - 1) ++wanted; // The tab selected stays selected when one goes before it.
-    select();
-}
-
-void Ribbon::removeTab(RibbonTab& tab) {
-    auto found = std::find(tabs.begin(), tabs.end(), &tab);
-    if (found == tabs.end()) return;
-    int index = (int)(found - tabs.begin());
-    tabs.erase(found);
-    if (window->isOpen()) SendMessageA(hTabs, TCM_DELETEITEM, index, 0);
-    if (index < wanted) --wanted;
-    select();
-    settle();
-}
-
 void Ribbon::setSelected(int index) {
     wanted = index;
-    select();
-    settle();
-}
-
-void Ribbon::settle() {
-    if (!tabs.empty()) wanted = getSelected();
+    select(*this);
+    settle(*this);
 }
 
 int Ribbon::getSelected() const {
@@ -131,78 +170,45 @@ int Ribbon::getSelected() const {
 }
 
 void Ribbon::getPageSize(int& width, int& height) const {
-    RECT area = pageArea();
+    RECT area = pageArea(*this);
     width = std::max(0, (int)(area.right - area.left));
     height = std::max(0, (int)(area.bottom - area.top));
 }
 
-void Ribbon::retitle(RibbonTab& tab) {
-    auto found = std::find(tabs.begin(), tabs.end(), &tab);
-    if (found == tabs.end() || !window->isOpen()) return;
+// Its page goes over the tab control
+void insertTab(Ribbon& ribbon, size_t index, RibbonTab& tab) {
+    index = std::min(index, ribbon.tabs.size());
+    HWND hPage = (HWND)tab.getNativeHandle();
     TCITEMA item = {};
     item.mask = TCIF_TEXT;
     item.pszText = const_cast<char*>(tab.properties.Title.c_str());
-    SendMessageA(hTabs, TCM_SETITEMA, found - tabs.begin(), (LPARAM)&item);
-    layout();
+    SendMessageA(ribbon.hTabs, TCM_INSERTITEMA, index, (LPARAM)&item);
+    ribbon.tabs.insert(ribbon.tabs.begin() + (std::ptrdiff_t)index, &tab);
+    SetWindowPos(hPage, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    // The tab selected stays selected when one goes before it.
+    if ((int)index <= ribbon.wanted && ribbon.wanted < (int)ribbon.tabs.size() - 1) ++ribbon.wanted;
+    select(ribbon);
 }
 
-RECT Ribbon::pageArea() const {
-    RECT area = {};
-    GetClientRect(hRibbon, &area);
-    SendMessageA(hTabs, TCM_ADJUSTRECT, FALSE, (LPARAM)&area);
-    return area;
+void removeTab(Ribbon& ribbon, RibbonTab& tab) {
+    auto found = std::find(ribbon.tabs.begin(), ribbon.tabs.end(), &tab);
+    if (found == ribbon.tabs.end()) return;
+    int index = (int)(found - ribbon.tabs.begin());
+    ribbon.tabs.erase(found);
+    if (ribbon.window->isOpen()) SendMessageA(ribbon.hTabs, TCM_DELETEITEM, index, 0);
+    if (index < ribbon.wanted) --ribbon.wanted;
+    select(ribbon);
+    settle(ribbon);
 }
 
-void Ribbon::select() {
-    if (!window->isOpen()) return;
-    if (!tabs.empty()) SendMessageA(hTabs, TCM_SETCURSEL, std::clamp(wanted, 0, (int)tabs.size() - 1), 0);
-    layout();
-    changed();
-}
-
-void Ribbon::layout() {
-    if (!window->isOpen()) return;
-    RECT client = {};
-    GetClientRect(hRibbon, &client);
-    MoveWindow(hTabs, 0, 0, client.right, client.bottom, TRUE);
-    RECT area = pageArea();
-    int selected = getSelected();
-    for (size_t i = 0; i < tabs.size(); ++i) {
-        HWND hPage = (HWND)tabs[i]->getNativeHandle();
-        MoveWindow(hPage, area.left, area.top, std::max(0, (int)(area.right - area.left)), std::max(0, (int)(area.bottom - area.top)), TRUE);
-        ShowWindow(hPage, (int)i == selected ? SW_SHOWNA : SW_HIDE);
-    }
-}
-
-void Ribbon::changed() {
-    int selected = getSelected();
-    if (selected == reported) return;
-    reported = selected;
-    selectionChanged();
-}
-
-LRESULT CALLBACK Ribbon::Proc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) {
-    auto* ribbon = (Ribbon*)GetWindowLongPtr(hWnd, GWLP_USERDATA);
-    if (!ribbon) return DefWindowProc(hWnd, message, wParam, lParam);
-    switch (message) {
-        case WM_SIZE: {
-            ribbon->layout();
-            ribbon->resized();
-            return 0;
-        }
-        // The user picked a tab
-        case WM_NOTIFY: {
-            auto* header = reinterpret_cast<NMHDR*>(lParam);
-            if (header->hwndFrom != ribbon->hTabs) break;
-            if (header->code == TCN_SELCHANGE) {
-                ribbon->wanted = ribbon->getSelected();
-                ribbon->layout();
-                ribbon->changed();
-            }
-            return 0;
-        }
-    }
-    return DefWindowProc(hWnd, message, wParam, lParam);
+void retitle(Ribbon& ribbon, RibbonTab& tab) {
+    auto found = std::find(ribbon.tabs.begin(), ribbon.tabs.end(), &tab);
+    if (found == ribbon.tabs.end() || !ribbon.window->isOpen()) return;
+    TCITEMA item = {};
+    item.mask = TCIF_TEXT;
+    item.pszText = const_cast<char*>(tab.properties.Title.c_str());
+    SendMessageA(ribbon.hTabs, TCM_SETITEMA, found - ribbon.tabs.begin(), (LPARAM)&item);
+    layout(ribbon);
 }
 
 } // namespace Luwow::Gui
