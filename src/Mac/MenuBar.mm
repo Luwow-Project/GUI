@@ -3,7 +3,6 @@
 #include "MenuBar.h"
 #include "Menu.h"
 #include "Window.h"
-#include <stdexcept>
 
 namespace Luwow::Gui {
 
@@ -35,12 +34,14 @@ void* defaultMainMenu() {
     return mainMenu;
 }
 
-MenuBar::MenuBar(IWindow* parent) {
-    window = dynamic_cast<Window*>(parent);
-    if (!window) {
-        throw std::runtime_error("Parent window is not a Window");
-    }
+std::shared_ptr<ControlNode::MenuBar> ControlNode::MenuBar::create() {
+    return std::make_shared<Gui::MenuBar>();
+}
 
+// Its parent is its window
+void MenuBar::createNative(Control* parent, size_t position) {
+    (void)position;
+    window = static_cast<Window*>(parent);
     @autoreleasepool {
         nativeMainMenu = (__bridge_retained void*)newMainMenu();
     }
@@ -48,7 +49,7 @@ MenuBar::MenuBar(IWindow* parent) {
 }
 
 // The menu bar shows another menu before this one is released
-MenuBar::~MenuBar() {
+void MenuBar::destroyNative() {
     @autoreleasepool {
         if (window->getMenu() == nativeMainMenu) window->setMenu(nullptr);
         id menu = (__bridge_transfer id)nativeMainMenu;
@@ -58,9 +59,9 @@ MenuBar::~MenuBar() {
 }
 
 // The application menu comes first, so the bar's menus start after it
-void MenuBar::insertMenu(size_t index, IMenu* menu) {
+void MenuBar::insertMenu(size_t index, Menu& menu) {
     NSMenu* mainMenu = (__bridge NSMenu*)nativeMainMenu;
-    NSMenuItem* topItem = (__bridge NSMenuItem*)static_cast<Menu*>(menu)->getNativeTopItem();
+    NSMenuItem* topItem = (__bridge NSMenuItem*)menu.getNativeTopItem();
     [mainMenu insertItem:topItem atIndex:(NSInteger)index + 1];
 }
 

@@ -1,25 +1,25 @@
 #pragma once
 
-#include "IGuiModule.h"
+#include "ControlNodes/TextBox.h"
 
 namespace Luwow::Gui {
 
-class Window;
-
-class TextBox : public ITextBox {
+class TextBox final : public ControlNode::TextBox {
 public:
-    TextBox(const TextBoxDescriptor& descriptor, IControl* parent);
-    ~TextBox() override;
+    void createNative(Control* parent, size_t position) override;
+    void destroyNative() override;
     void* getNativeHandle() const override { return nativeField; }
-
-    void setText(const std::string& text) override;
-    std::string getText() const override;
     void setBounds(int left, int top, int width, int height) override;
 
-    void textChanged();
+    // From its delegate: the text changed, which runs textChanged when the user changed it
+    void textDidChange();
+    // From its delegate, as the user presses Enter in it or it loses the focus
+    using ControlNode::TextBox::committed;
 
 private:
-    Window* window = nullptr;
+    void setText(const std::string& text) override;
+    std::string getText() const override;
+
     void* nativeField = nullptr;
     void* nativeDelegate = nullptr;
     bool updating = false;

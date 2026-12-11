@@ -12,30 +12,31 @@ constexpr unsigned PulseStep = 100;
 
 } // namespace
 
-ProgressBar::ProgressBar(const ProgressBarDescriptor& descriptor, IControl* parent) : value(descriptor.Value) {
-    window = windowOf(parent);
-
-    bar = Gtk::manage(new Gtk::ProgressBar());
-    bar->set_fraction(value);
-    if (descriptor.Width > 0 && descriptor.Height > 0) {
-        bar->set_size_request(descriptor.Width, descriptor.Height);
-    }
-    areaOf(parent)->put(*bar, descriptor.Left, descriptor.Top);
-    bar->show();
-    if (descriptor.Indeterminate) setIndeterminate(true);
+std::shared_ptr<ControlNode::ProgressBar> ControlNode::ProgressBar::create() {
+    return std::make_shared<Gui::ProgressBar>();
 }
 
-ProgressBar::~ProgressBar() {
+void ProgressBar::createNative(Control* parent, size_t position) {
+    (void)position;
+    bar = Gtk::manage(new Gtk::ProgressBar());
+    bar->set_fraction(properties.Value);
+    if (properties.Width > 0 && properties.Height > 0) {
+        bar->set_size_request(properties.Width, properties.Height);
+    }
+    areaOf(*parent)->put(*bar, properties.Left, properties.Top);
+    bar->show();
+    if (properties.Indeterminate) setIndeterminate(true);
+}
+
+void ProgressBar::destroyNative() {
     pulsing.disconnect();
     delete bar;
 }
 
 void ProgressBar::setValue(double value) {
-    this->value = value;
     if (!pulsing.connected()) bar->set_fraction(value);
 }
 
-// Shows the value again once it stops
 void ProgressBar::setIndeterminate(bool indeterminate) {
     if (indeterminate == pulsing.connected()) return;
     if (indeterminate) {
@@ -45,7 +46,7 @@ void ProgressBar::setIndeterminate(bool indeterminate) {
         }, PulseStep);
     } else {
         pulsing.disconnect();
-        bar->set_fraction(value);
+        bar->set_fraction(properties.Value);
     }
 }
 

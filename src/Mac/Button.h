@@ -1,22 +1,22 @@
 #pragma once
 
-#include "IGuiModule.h"
+#include "ControlNodes/Button.h"
 
 namespace Luwow::Gui {
 
-class Window;
-
-class Button : public IButton {
+class Button final : public ControlNode::Button {
 public:
-    Button(const ButtonDescriptor& descriptor, IControl* parent);
-    ~Button() override;
+    void createNative(Control* parent, size_t position) override;
+    void destroyNative() override;
     void* getNativeHandle() const override { return nativeButton; }
-
-    void setCaption(const std::string& caption) override;
     void setBounds(int left, int top, int width, int height) override;
 
+    // From its target, as the user presses it
+    using ControlNode::Button::pressed;
+
 private:
-    Window* window = nullptr;
+    void setCaption(const std::string& caption) override;
+
     void* nativeButton = nullptr;
     void* nativeTarget = nullptr;
 };

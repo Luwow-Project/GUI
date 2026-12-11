@@ -126,15 +126,15 @@ template <typename N>
 std::vector<Property<N>> withDefaultProperties(std::vector<Property<N>> properties) {
     auto applyBounds = [](N& control) {
         const DefaultDescriptor& p = control.properties;
-        control.native->setBounds(p.Left, p.Top, p.Width, p.Height);
+        control.setBounds(p.Left, p.Top, p.Width, p.Height);
     };
     properties.push_back(pairProperty<N, &DefaultDescriptor::Width, &DefaultDescriptor::Height>("Size", applyBounds));
     properties.push_back(pairProperty<N, &DefaultDescriptor::Left, &DefaultDescriptor::Top>("Position", applyBounds));
     properties.push_back(boolProperty<N, &DefaultDescriptor::Visible>("Visible", [](N& control) {
-        setNativeVisible(control.native->getNativeHandle(), control.properties.Visible);
+        setNativeVisible(control.getNativeHandle(), control.properties.Visible);
     }));
     properties.push_back(boolProperty<N, &DefaultDescriptor::Enabled>("Enabled", [](N& control) {
-        setNativeEnabled(control.native->getNativeHandle(), control.properties.Enabled);
+        setNativeEnabled(control.getNativeHandle(), control.properties.Enabled);
     }));
     return properties;
 }
@@ -143,7 +143,7 @@ std::vector<Property<N>> withDefaultProperties(std::vector<Property<N>> properti
 template <typename N>
 std::vector<Property<N>> withDefaultTextProperties(std::vector<Property<N>> properties) {
     properties.push_back(countProperty<N, &DefaultDescriptor::TextSize>("TextSize", [](N& control) {
-        setNativeTextSize(control.native->getNativeHandle(), control.properties.TextSize);
+        setNativeTextSize(control.getNativeHandle(), control.properties.TextSize);
     }));
     return withDefaultProperties<N>(std::move(properties));
 }

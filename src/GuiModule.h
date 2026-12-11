@@ -27,24 +27,6 @@ public:
     // Runs the platform's events on the main thread for up to milliseconds, returning sooner once some ran
     void runEvents(int milliseconds);
 
-    IWindow* createWindow(const WindowDescriptor& descriptor) override;
-    IPanel* createPanel(const PanelDescriptor& descriptor, IControl* parent) override;
-    ISplitView* createSplitView(const SplitViewDescriptor& descriptor, IControl* parent) override;
-    IProgressBar* createProgressBar(const ProgressBarDescriptor& descriptor, IControl* parent) override;
-    IRibbon* createRibbon(const RibbonDescriptor& descriptor, IControl* parent) override;
-    IRibbonTab* createRibbonTab(const RibbonTabDescriptor& descriptor, IControl* parent) override;
-    IButton* createButton(const ButtonDescriptor& descriptor, IControl* parent) override;
-    ITextLabel* createTextLabel(const TextLabelDescriptor& descriptor, IControl* parent) override;
-    ITextBox* createTextBox(const TextBoxDescriptor& descriptor, IControl* parent) override;
-    ITextArea* createTextArea(const TextAreaDescriptor& descriptor, IControl* parent) override;
-    IDropdown* createDropdown(const DropdownDescriptor& descriptor, IControl* parent) override;
-    ICheckbox* createCheckbox(const CheckboxDescriptor& descriptor, IControl* parent) override;
-    IListView* createListView(const ListViewDescriptor& descriptor, IControl* parent) override;
-    IMenuBar* createMenuBar(IWindow* window) override;
-    IMenu* createMenu(const MenuDescriptor& descriptor) override;
-    IMenuItem* createMenuItem(const MenuItemDescriptor& descriptor, IWindow* window) override;
-    std::vector<std::string> showFileDialog(const FileDialogDescriptor& descriptor, IWindow* parent) override;
-
 private:
     // The platform's part
     // Readies the platform for windows, on the main thread

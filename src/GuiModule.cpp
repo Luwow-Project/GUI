@@ -1,22 +1,6 @@
 #include "GuiModule.h"
 #include "ControlNodes/Window.h"
-// The platform's controls, from its folder
-#include "Window.h"
-#include "Button.h"
-#include "TextLabel.h"
-#include "TextBox.h"
-#include "TextArea.h"
-#include "Dropdown.h"
-#include "Checkbox.h"
-#include "ListView.h"
-#include "Panel.h"
-#include "SplitView.h"
-#include "ProgressBar.h"
-#include "Ribbon.h"
-#include "RibbonTab.h"
-#include "MenuBar.h"
-#include "Menu.h"
-#include "MenuItem.h"
+// The platform's file dialog, from its folder
 #include "FileDialog.h"
 
 #include "lua.h"
@@ -50,19 +34,18 @@ GuiModule* getModuleInstance(lua_State* L) {
 }
 
 int createComponentNow(lua_State* L) {
-    return Luwow::Gui::createComponent(L, getModuleInstance(L));
+    return Luwow::Gui::createComponent(L);
 }
 
 // gui.showFileDialog(descriptor, parent?), the chosen paths, nil when it's cancelled
 int showFileDialogNow(lua_State* L) {
     FileDialogDescriptor descriptor = getFileDialogDescriptor(L, 1);
-    IWindow* parent = nullptr;
+    ControlNode::Window* parent = nullptr;
     if (!lua_isnoneornil(L, 2)) {
-        auto* window = dynamic_cast<ControlNode::Window*>(controlArg(L, 2).get());
-        if (!window) luaL_typeerror(L, 2, ControlNode::Window::TypeName);
-        parent = window->native.get();
+        parent = dynamic_cast<ControlNode::Window*>(controlArg(L, 2).get());
+        if (!parent) luaL_typeerror(L, 2, ControlNode::Window::TypeName);
     }
-    std::vector<std::string> paths = getModuleInstance(L)->showFileDialog(descriptor, parent);
+    std::vector<std::string> paths = showNativeFileDialog(descriptor, parent);
     if (paths.empty()) {
         lua_pushnil(L);
         return 1;
@@ -177,74 +160,6 @@ const char* GuiModule::getModuleAlias() const {
 
 const LuauExport* GuiModule::getExports() const {
     return exports;
-}
-
-IWindow* GuiModule::createWindow(const WindowDescriptor& descriptor) {
-    return new Window(descriptor);
-}
-
-IPanel* GuiModule::createPanel(const PanelDescriptor& descriptor, IControl* parent) {
-    return new Panel(descriptor, parent);
-}
-
-ISplitView* GuiModule::createSplitView(const SplitViewDescriptor& descriptor, IControl* parent) {
-    return new SplitView(descriptor, parent);
-}
-
-IProgressBar* GuiModule::createProgressBar(const ProgressBarDescriptor& descriptor, IControl* parent) {
-    return new ProgressBar(descriptor, parent);
-}
-
-IRibbon* GuiModule::createRibbon(const RibbonDescriptor& descriptor, IControl* parent) {
-    return new Ribbon(descriptor, parent);
-}
-
-IRibbonTab* GuiModule::createRibbonTab(const RibbonTabDescriptor& descriptor, IControl* parent) {
-    return new RibbonTab(descriptor, parent);
-}
-
-IButton* GuiModule::createButton(const ButtonDescriptor& descriptor, IControl* parent) {
-    return new Button(descriptor, parent);
-}
-
-ITextLabel* GuiModule::createTextLabel(const TextLabelDescriptor& descriptor, IControl* parent) {
-    return new TextLabel(descriptor, parent);
-}
-
-ITextBox* GuiModule::createTextBox(const TextBoxDescriptor& descriptor, IControl* parent) {
-    return new TextBox(descriptor, parent);
-}
-
-ITextArea* GuiModule::createTextArea(const TextAreaDescriptor& descriptor, IControl* parent) {
-    return new TextArea(descriptor, parent);
-}
-
-IDropdown* GuiModule::createDropdown(const DropdownDescriptor& descriptor, IControl* parent) {
-    return new Dropdown(descriptor, parent);
-}
-
-ICheckbox* GuiModule::createCheckbox(const CheckboxDescriptor& descriptor, IControl* parent) {
-    return new Checkbox(descriptor, parent);
-}
-
-IListView* GuiModule::createListView(const ListViewDescriptor& descriptor, IControl* parent) {
-    return new ListView(descriptor, parent);
-}
-
-IMenuBar* GuiModule::createMenuBar(IWindow* window) {
-    return new MenuBar(window);
-}
-
-IMenu* GuiModule::createMenu(const MenuDescriptor& descriptor) {
-    return new Menu(descriptor);
-}
-
-IMenuItem* GuiModule::createMenuItem(const MenuItemDescriptor& descriptor, IWindow* window) {
-    return new MenuItem(descriptor, window);
-}
-
-std::vector<std::string> GuiModule::showFileDialog(const FileDialogDescriptor& descriptor, IWindow* parent) {
-    return showNativeFileDialog(descriptor, parent);
 }
 
 } // namespace Luwow::Gui

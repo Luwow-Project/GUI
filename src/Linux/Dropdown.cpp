@@ -1,28 +1,29 @@
 #include "Dropdown.h"
 #include "Window.h"
 
-#include <stdexcept>
-
 namespace Luwow::Gui {
 
-Dropdown::Dropdown(const DropdownDescriptor& descriptor, IControl* parent) {
-    window = windowOf(parent);
+std::shared_ptr<ControlNode::Dropdown> ControlNode::Dropdown::create() {
+    return std::make_shared<Gui::Dropdown>();
+}
 
+void Dropdown::createNative(Control* parent, size_t position) {
+    (void)position;
     combo = Gtk::manage(new Gtk::ComboBoxText());
-    setItems(descriptor.Items);
-    setSelected(descriptor.SelectedIndex - 1);
-    if (descriptor.Width > 0 && descriptor.Height > 0) {
-        combo->set_size_request(descriptor.Width, descriptor.Height);
+    setItems(properties.Items);
+    setSelected(properties.SelectedIndex - 1);
+    if (properties.Width > 0 && properties.Height > 0) {
+        combo->set_size_request(properties.Width, properties.Height);
     }
-    areaOf(parent)->put(*combo, descriptor.Left, descriptor.Top);
+    areaOf(*parent)->put(*combo, properties.Left, properties.Top);
     combo->show();
 
     changed = combo->signal_changed().connect([this] {
-        if (!updating && onSelectionChanged) onSelectionChanged();
+        if (!updating) selectionChanged();
     });
 }
 
-Dropdown::~Dropdown() {
+void Dropdown::destroyNative() {
     changed.disconnect();
     delete combo;
 }

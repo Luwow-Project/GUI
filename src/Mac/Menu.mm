@@ -1,15 +1,20 @@
 #import <Cocoa/Cocoa.h>
 
 #include "Menu.h"
+#include "MenuBar.h"
 #include "MenuItem.h"
 #include "Mnemonic.h"
 #include <string>
 
 namespace Luwow::Gui {
 
-Menu::Menu(const MenuDescriptor& descriptor) {
+std::shared_ptr<ControlNode::Menu> ControlNode::Menu::create() {
+    return std::make_shared<Gui::Menu>();
+}
+
+void Menu::createNative(Control* parent, size_t position) {
     @autoreleasepool {
-        NSString* title = [NSString stringWithUTF8String:stripMnemonic(descriptor.Title).c_str()];
+        NSString* title = [NSString stringWithUTF8String:stripMnemonic(properties.Title).c_str()];
         NSMenu* submenu = [[NSMenu alloc] initWithTitle:title];
         NSMenuItem* topItem = [[NSMenuItem alloc] init];
         [topItem setTitle:title];
@@ -18,9 +23,10 @@ Menu::Menu(const MenuDescriptor& descriptor) {
         nativeSubmenu = (__bridge_retained void*)submenu;
         nativeTopItem = (__bridge_retained void*)topItem;
     }
+    static_cast<MenuBar*>(parent)->insertMenu(position, *this);
 }
 
-Menu::~Menu() {
+void Menu::destroyNative() {
     @autoreleasepool {
         if (nativeTopItem) {
             NSMenuItem* topItem = (__bridge NSMenuItem*)nativeTopItem;
@@ -45,9 +51,9 @@ void Menu::setTitle(const std::string& title) {
     [(__bridge NSMenuItem*)nativeTopItem setTitle:text];
 }
 
-void Menu::insertItem(size_t index, IMenuItem* item) {
+void Menu::insertItem(size_t index, MenuItem& item) {
     NSMenu* submenu = (__bridge NSMenu*)nativeSubmenu;
-    NSMenuItem* nativeItem = (__bridge NSMenuItem*)static_cast<MenuItem*>(item)->getNativeMenuItem();
+    NSMenuItem* nativeItem = (__bridge NSMenuItem*)item.getNativeMenuItem();
     [submenu insertItem:nativeItem atIndex:(NSInteger)index];
 }
 

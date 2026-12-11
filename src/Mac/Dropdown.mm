@@ -11,22 +11,25 @@
 @implementation LuwowDropdownTarget
 - (void)selected:(id)sender {
     (void)sender;
-    if (self.cppDropdown && self.cppDropdown->onSelectionChanged) self.cppDropdown->onSelectionChanged();
+    if (self.cppDropdown) self.cppDropdown->selectionChanged();
 }
 @end
 
 namespace Luwow::Gui {
 
-Dropdown::Dropdown(const DropdownDescriptor& descriptor, IControl* parent) {
-    window = windowOf(parent);
+std::shared_ptr<ControlNode::Dropdown> ControlNode::Dropdown::create() {
+    return std::make_shared<Gui::Dropdown>();
+}
 
-    NSView* contentView = (__bridge NSView*)contentViewOf(parent);
+void Dropdown::createNative(Control* parent, size_t position) {
+    (void)position;
+    NSView* contentView = (__bridge NSView*)contentViewOf(*parent);
     if (!contentView) {
         throw std::runtime_error("Parent window has no content view");
     }
 
     @autoreleasepool {
-        NSRect frame = NSMakeRect(descriptor.Left, descriptor.Top, descriptor.Width, descriptor.Height);
+        NSRect frame = NSMakeRect(properties.Left, properties.Top, properties.Width, properties.Height);
         NSPopUpButton* popUp = [[NSPopUpButton alloc] initWithFrame:frame pullsDown:NO];
 
         LuwowDropdownTarget* target = [[LuwowDropdownTarget alloc] init];
@@ -39,11 +42,11 @@ Dropdown::Dropdown(const DropdownDescriptor& descriptor, IControl* parent) {
         nativePopUp = (__bridge_retained void*)popUp;
         nativeTarget = (__bridge_retained void*)target;
     }
-    setItems(descriptor.Items);
-    setSelected(descriptor.SelectedIndex - 1);
+    setItems(properties.Items);
+    setSelected(properties.SelectedIndex - 1);
 }
 
-Dropdown::~Dropdown() {
+void Dropdown::destroyNative() {
     @autoreleasepool {
         if (nativePopUp) {
             NSPopUpButton* popUp = (__bridge NSPopUpButton*)nativePopUp;

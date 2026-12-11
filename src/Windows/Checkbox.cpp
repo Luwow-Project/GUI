@@ -5,21 +5,26 @@
 
 namespace Luwow::Gui {
 
-Checkbox::Checkbox(const CheckboxDescriptor& descriptor, IControl* parent) {
-    window = windowOf(parent);
+std::shared_ptr<ControlNode::Checkbox> ControlNode::Checkbox::create() {
+    return std::make_shared<Gui::Checkbox>();
+}
 
-    id = window->registerControl(this);
+void Checkbox::createNative(Control* parent, size_t position) {
+    (void)position;
+    window = windowOf(*parent);
 
-    HWND hParent = hostOf(parent);
+    id = window->registerControl(*this, notified);
+
+    HWND hParent = hostOf(*parent);
     hCheck = CreateWindowExA(
         0,
         "BUTTON",
-        descriptor.Caption.c_str(),
+        properties.Caption.c_str(),
         WS_TABSTOP | WS_VISIBLE | WS_CHILD | WS_CLIPSIBLINGS | BS_AUTOCHECKBOX,
-        descriptor.Left,
-        descriptor.Top,
-        descriptor.Width,
-        descriptor.Height,
+        properties.Left,
+        properties.Top,
+        properties.Width,
+        properties.Height,
         hParent,
         (HMENU)(UINT_PTR)id,
         (HINSTANCE)GetWindowLongPtr(hParent, GWLP_HINSTANCE),
@@ -29,10 +34,10 @@ Checkbox::Checkbox(const CheckboxDescriptor& descriptor, IControl* parent) {
         window->unregisterControl(id);
         throw std::runtime_error("Failed to create check box");
     }
-    setChecked(descriptor.Checked);
+    setChecked(properties.Checked);
 }
 
-Checkbox::~Checkbox() {
+void Checkbox::destroyNative() {
     window->unregisterControl(id);
     if (window->isOpen()) DestroyWindow(hCheck);
 }
@@ -51,6 +56,10 @@ bool Checkbox::isChecked() const {
 
 void Checkbox::setBounds(int left, int top, int width, int height) {
     if (window->isOpen()) MoveWindow(hCheck, left, top, width, height, TRUE);
+}
+
+void Checkbox::notified(Control& control, UINT code) {
+    if (code == BN_CLICKED) static_cast<Checkbox&>(control).toggled();
 }
 
 } // namespace Luwow::Gui

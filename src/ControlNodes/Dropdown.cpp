@@ -1,22 +1,12 @@
 #include "Dropdown.h"
 #include "Handle.h"
-#include "Window.h"
 
 namespace Luwow::Gui::ControlNode {
 
 namespace {
 
-void applySelected(Dropdown& dropdown) {
-    dropdown.native->setSelected(dropdown.properties.SelectedIndex - 1);
-}
-
-void applyItems(Dropdown& dropdown) {
-    dropdown.native->setItems(dropdown.properties.Items);
-    applySelected(dropdown);
-}
-
 // Items, a list of strings.
-Property<Dropdown> itemsProperty() {
+Property<Dropdown> itemsProperty(void (*apply)(Dropdown&)) {
     return {
         "Items", 
         "a list of strings", 
@@ -44,12 +34,12 @@ Property<Dropdown> itemsProperty() {
             }
         },
         [](const DropdownDescriptor& a, const DropdownDescriptor& b) { return a.Items == b.Items; },
-        applyItems
+        apply
     };
 }
 
 // SelectedIndex, the 1-based position of the item selected, 0 for none. 
-Property<Dropdown> selectedIndexProperty() {
+Property<Dropdown> selectedIndexProperty(void (*apply)(Dropdown&)) {
     return {
         "SelectedIndex", 
         "an item's position, or 0 for none", 
@@ -63,7 +53,7 @@ Property<Dropdown> selectedIndexProperty() {
         },
         [](lua_State* L, const DropdownDescriptor& descriptor) { lua_pushinteger(L, descriptor.SelectedIndex); },
         [](const DropdownDescriptor& a, const DropdownDescriptor& b) { return a.SelectedIndex == b.SelectedIndex; },
-        applySelected
+        apply
     };
 }
 
@@ -71,8 +61,13 @@ Property<Dropdown> selectedIndexProperty() {
 
 const std::vector<Property<Dropdown>>& Dropdown::GetProperties() {
     static const std::vector<Property<Dropdown>> properties = withDefaultTextProperties<Dropdown>({
-        itemsProperty(),
-        selectedIndexProperty(),
+        itemsProperty([](Dropdown& dropdown) {
+            dropdown.setItems(dropdown.properties.Items);
+            dropdown.setSelected(dropdown.properties.SelectedIndex - 1);
+        }),
+        selectedIndexProperty([](Dropdown& dropdown) {
+            dropdown.setSelected(dropdown.properties.SelectedIndex - 1);
+        }),
     });
     return properties;
 }
@@ -85,16 +80,9 @@ void Dropdown::readProperties(lua_State* L, int index) {
     readDescriptor<Dropdown>(L, index, properties);
 }
 
-void Dropdown::createNative(lua_State* L, Control* parent, size_t position) {
-    (void)L;
-    (void)position;
-    native.reset(module->createDropdown(properties, nativeControl(*parent)));
-    native->onSelectionChanged = syncHandler(*this);
-}
-
 void Dropdown::sync(lua_State* L) {
     DropdownDescriptor before = properties;
-    properties.SelectedIndex = native->getSelected() + 1;
+    properties.SelectedIndex = getSelected() + 1;
     fireChanges(L, *this, before);
 }
 

@@ -1,30 +1,27 @@
 #pragma once
 
-#include "IGuiModule.h"
+#include "ControlNodes/ListView.h"
 
 namespace Luwow::Gui {
 
-class Window;
-
 // An outline view in a scroll view, which shows a list as an outline whose items have none under them
-class ListView : public IListView {
+class ListView final : public ControlNode::ListView {
 public:
-    ListView(const ListViewDescriptor& descriptor, IControl* parent);
-    ~ListView() override;
+    void createNative(Control* parent, size_t position) override;
+    void destroyNative() override;
     void* getNativeHandle() const override { return nativeOutline; }
-
-    void setItems(const std::vector<ListItem>& items) override;
-    void setSelected(const std::vector<int>& path) override;
-    std::vector<int> getSelected() const override;
     void setBounds(int left, int top, int width, int height) override;
 
-    // The selection changed, which runs onSelectionChanged when the user did it
-    void selectionChanged() {
-        if (!updating && onSelectionChanged) onSelectionChanged();
+    // From its delegate: the selection changed, which runs selectionChanged when the user changed it
+    void selectionDidChange() {
+        if (!updating) selectionChanged();
     }
 
 private:
-    Window* window = nullptr;
+    void setItems(const std::vector<ListItem>& items) override;
+    void setSelected(const std::vector<int>& path) override;
+    std::vector<int> getSelected() const override;
+
     void* nativeScroll = nullptr;
     void* nativeOutline = nullptr;
     void* nativeSource = nullptr;

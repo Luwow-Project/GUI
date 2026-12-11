@@ -5,19 +5,24 @@
 
 namespace Luwow::Gui {
 
-TextLabel::TextLabel(const TextLabelDescriptor& descriptor, IControl* parent) {
-    window = windowOf(parent);
+std::shared_ptr<ControlNode::TextLabel> ControlNode::TextLabel::create() {
+    return std::make_shared<Gui::TextLabel>();
+}
 
-    HWND hParent = hostOf(parent);
+void TextLabel::createNative(Control* parent, size_t position) {
+    (void)position;
+    window = windowOf(*parent);
+
+    HWND hParent = hostOf(*parent);
     hLabel = CreateWindowExA(
         WS_EX_TRANSPARENT,
         "STATIC",
-        descriptor.Text.c_str(),
+        properties.Text.c_str(),
         WS_VISIBLE | WS_CHILD | WS_CLIPSIBLINGS | SS_LEFT,
-        descriptor.Left,
-        descriptor.Top,
-        descriptor.Width,
-        descriptor.Height,
+        properties.Left,
+        properties.Top,
+        properties.Width,
+        properties.Height,
         hParent,
         NULL,
         (HINSTANCE)GetWindowLongPtr(hParent, GWLP_HINSTANCE),
@@ -28,7 +33,7 @@ TextLabel::TextLabel(const TextLabelDescriptor& descriptor, IControl* parent) {
     }
 }
 
-TextLabel::~TextLabel() {
+void TextLabel::destroyNative() {
     if (window->isOpen()) DestroyWindow(hLabel);
 }
 

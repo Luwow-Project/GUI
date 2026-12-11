@@ -1,13 +1,14 @@
 #include "ListView.h"
 #include "Window.h"
 
-#include <stdexcept>
-
 namespace Luwow::Gui {
 
-ListView::ListView(const ListViewDescriptor& descriptor, IControl* parent) {
-    window = windowOf(parent);
+std::shared_ptr<ControlNode::ListView> ControlNode::ListView::create() {
+    return std::make_shared<Gui::ListView>();
+}
 
+void ListView::createNative(Control* parent, size_t position) {
+    (void)position;
     store = Gtk::TreeStore::create(columns);
     treeView = Gtk::manage(new Gtk::TreeView(store));
     treeView->append_column("", columns.text);
@@ -18,25 +19,26 @@ ListView::ListView(const ListViewDescriptor& descriptor, IControl* parent) {
     scrolled->set_policy(Gtk::POLICY_AUTOMATIC, Gtk::POLICY_AUTOMATIC);
     scrolled->set_shadow_type(Gtk::SHADOW_IN);
     scrolled->add(*treeView);
-    if (descriptor.Width > 0 && descriptor.Height > 0) {
-        scrolled->set_size_request(descriptor.Width, descriptor.Height);
+    if (properties.Width > 0 && properties.Height > 0) {
+        scrolled->set_size_request(properties.Width, properties.Height);
     }
-    areaOf(parent)->put(*scrolled, descriptor.Left, descriptor.Top);
+    areaOf(*parent)->put(*scrolled, properties.Left, properties.Top);
     scrolled->show_all();
 
-    setItems(descriptor.Items);
-    std::vector<int> path = descriptor.SelectedIndex;
-    for (int& position : path) --position;
+    setItems(properties.Items);
+    std::vector<int> path = properties.SelectedIndex;
+    for (int& index : path) --index;
     setSelected(path);
 
     changed = treeView->get_selection()->signal_changed().connect([this] {
-        if (!updating && onSelectionChanged) onSelectionChanged();
+        if (!updating) selectionChanged();
     });
 }
 
-ListView::~ListView() {
+void ListView::destroyNative() {
     changed.disconnect();
     delete scrolled;
+    store.reset();
 }
 
 void ListView::insertItems(const std::vector<ListItem>& items, const Gtk::TreeIter* parent) {

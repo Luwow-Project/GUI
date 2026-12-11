@@ -6,29 +6,32 @@
 
 namespace Luwow::Gui {
 
-ProgressBar::ProgressBar(const ProgressBarDescriptor& descriptor, IControl* parent) {
-    window = windowOf(parent);
+std::shared_ptr<ControlNode::ProgressBar> ControlNode::ProgressBar::create() {
+    return std::make_shared<Gui::ProgressBar>();
+}
 
-    NSView* contentView = (__bridge NSView*)contentViewOf(parent);
+void ProgressBar::createNative(Control* parent, size_t position) {
+    (void)position;
+    NSView* contentView = (__bridge NSView*)contentViewOf(*parent);
     if (!contentView) {
         throw std::runtime_error("Parent window has no content view");
     }
 
     @autoreleasepool {
-        NSRect frame = NSMakeRect(descriptor.Left, descriptor.Top, descriptor.Width, descriptor.Height);
+        NSRect frame = NSMakeRect(properties.Left, properties.Top, properties.Width, properties.Height);
         NSProgressIndicator* bar = [[NSProgressIndicator alloc] initWithFrame:frame];
         [bar setStyle:NSProgressIndicatorStyleBar];
         [bar setMinValue:0];
         [bar setMaxValue:1];
-        [bar setDoubleValue:descriptor.Value];
+        [bar setDoubleValue:properties.Value];
         [contentView addSubview:bar];
         nativeView = (__bridge_retained void*)bar;
     }
     fitView(nativeView);
-    if (descriptor.Indeterminate) setIndeterminate(true);
+    if (properties.Indeterminate) setIndeterminate(true);
 }
 
-ProgressBar::~ProgressBar() {
+void ProgressBar::destroyNative() {
     @autoreleasepool {
         if (!nativeView) return;
         NSProgressIndicator* bar = (__bridge_transfer NSProgressIndicator*)nativeView;

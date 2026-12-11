@@ -1,40 +1,38 @@
 #pragma once
 
-#include "IGuiModule.h"
+#include "ControlNodes/SplitView.h"
 
 namespace Luwow::Gui {
 
-class Window;
-
 // macOS's split view, with its panels' views in order as its subviews
-class SplitView : public ISplitView {
+class SplitView final : public ControlNode::SplitView {
 public:
-    SplitView(const SplitViewDescriptor& descriptor, IControl* parent);
-    ~SplitView() override;
+    void createNative(Control* parent, size_t position) override;
+    void destroyNative() override;
     void* getNativeHandle() const override { return nativeView; }
-
-    void setVertical(bool vertical) override;
-    void setPosition(int position) override;
-    void setMinimums(int first, int second) override;
-    int getPosition() const override;
     void setBounds(int left, int top, int width, int height) override;
-    void insertPane(size_t index, IPanel* pane) override;
-    void removePane(IPanel* pane) override;
+    // A panel's view, added at the index among its panes
+    void insertPane(size_t index, void* pane);
+    // A pane's view is already out of it
+    void removePane();
 
-    Window* getWindow() const { return window; }
     // From the delegate, as the divider moves
     void moved();
-    int getMinimumFirst() const { return minimumFirst; }
-    int getMinimumSecond() const { return minimumSecond; }
+    // The least lengths along it its panes are given, from its MinimumPaneSizes
+    int getMinimumFirst() const;
+    int getMinimumSecond() const;
 
 private:
-    Window* window = nullptr;
+    void setVertical(bool vertical) override;
+    void setPosition(int position) override;
+    // Its properties have the minimums
+    void setMinimums(int first, int second) override;
+    int getPosition() const override;
+
     void* nativeView = nullptr;
     void* nativeDelegate = nullptr;
     // Set before there are two panels to place the divider between
     int position = 0;
-    int minimumFirst = 0;
-    int minimumSecond = 0;
     // While moved puts the divider back within the minimums
     bool placing = false;
 };

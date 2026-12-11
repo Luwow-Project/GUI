@@ -4,7 +4,6 @@
 #ifdef GDK_WINDOWING_X11
 #include <gdk/gdkx.h>
 #endif
-#include <stdexcept>
 
 namespace Luwow::Gui {
 namespace {
@@ -20,10 +19,29 @@ bool positionsKnown() {
 
 } // namespace
 
-Window::Window(const WindowDescriptor& descriptor)
-    : left(descriptor.Left), top(descriptor.Top), width(descriptor.Width), height(descriptor.Height) {
+std::shared_ptr<ControlNode::Window> ControlNode::Window::create() {
+    return std::make_shared<Gui::Window>();
+}
+
+Gtk::Layout* areaOf(Control& parent) {
+    if (auto* window = dynamic_cast<Window*>(&parent)) return window->getArea();
+    return Glib::wrap(GTK_LAYOUT(parent.getNativeHandle()));
+}
+
+void moveWidget(Gtk::Widget& widget, int left, int top) {
+    if (auto* layout = dynamic_cast<Gtk::Layout*>(widget.get_parent())) layout->move(widget, left, top);
+}
+
+void Window::createNative(Control* parent, size_t position) {
+    (void)parent;
+    (void)position;
+    left = properties.Left;
+    top = properties.Top;
+    width = properties.Width;
+    height = properties.Height;
+
     gtkWindow = std::make_unique<Gtk::Window>();
-    gtkWindow->set_title(descriptor.Title);
+    gtkWindow->set_title(properties.Title);
     if (width > 0 && height > 0) {
         gtkWindow->set_default_size(width, height);
     } else {
@@ -43,15 +61,19 @@ Window::Window(const WindowDescriptor& descriptor)
     deleteConnection = gtkWindow->signal_delete_event().connect(sigc::mem_fun(*this, &Window::onDeleteEvent));
     configureConnection = gtkWindow->signal_configure_event().connect(sigc::mem_fun(*this, &Window::onConfigureEvent), false);
     areaConnection = area->signal_size_allocate().connect([this](Gtk::Allocation&) {
-        if (open && onBoundsChanged) onBoundsChanged();
+        if (open) boundsChanged();
     });
+    opened();
 }
 
-Window::~Window() {
+void Window::destroyNative() {
     deleteConnection.disconnect();
     configureConnection.disconnect();
     areaConnection.disconnect();
     markClosed();
+    gtkWindow.reset();
+    vbox = nullptr;
+    area = nullptr;
 }
 
 void Window::markClosed() {
@@ -62,7 +84,7 @@ void Window::markClosed() {
     if (shown) {
         shown = false;
         windowClosed();
-        if (onClose) onClose();
+        closed();
     }
 }
 
@@ -82,7 +104,7 @@ bool Window::onConfigureEvent(GdkEventConfigure* event) {
         gtkWindow->get_position(left, top);
     }
     gtkWindow->get_size(width, height);
-    if (onBoundsChanged) onBoundsChanged();
+    boundsChanged();
     return false;
 }
 

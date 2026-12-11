@@ -32,8 +32,13 @@ bool hasChildren(const std::vector<ListItem>& items) {
 
 } // namespace
 
-ListView::ListView(const ListViewDescriptor& descriptor, IControl* parent) {
-    window = windowOf(parent);
+std::shared_ptr<ControlNode::ListView> ControlNode::ListView::create() {
+    return std::make_shared<Gui::ListView>();
+}
+
+void ListView::createNative(Control* parent, size_t position) {
+    (void)position;
+    window = windowOf(*parent);
 
     static bool initialized = [] {
         INITCOMMONCONTROLSEX controls = { sizeof(INITCOMMONCONTROLSEX), ICC_TREEVIEW_CLASSES };
@@ -41,18 +46,18 @@ ListView::ListView(const ListViewDescriptor& descriptor, IControl* parent) {
     }();
     (void)initialized;
 
-    id = window->registerControl(this);
+    id = window->registerControl(*this, notified);
 
-    HWND hParent = hostOf(parent);
+    HWND hParent = hostOf(*parent);
     hTree = CreateWindowExA(
         WS_EX_CLIENTEDGE,
         WC_TREEVIEWA,
         "",
         WS_TABSTOP | WS_VISIBLE | WS_CHILD | WS_CLIPSIBLINGS | TVS_SHOWSELALWAYS | TVS_DISABLEDRAGDROP,
-        descriptor.Left,
-        descriptor.Top,
-        descriptor.Width,
-        descriptor.Height,
+        properties.Left,
+        properties.Top,
+        properties.Width,
+        properties.Height,
         hParent,
         (HMENU)(UINT_PTR)id,
         (HINSTANCE)GetWindowLongPtr(hParent, GWLP_HINSTANCE),
@@ -62,13 +67,13 @@ ListView::ListView(const ListViewDescriptor& descriptor, IControl* parent) {
         window->unregisterControl(id);
         throw std::runtime_error("Failed to create list view");
     }
-    setItems(descriptor.Items);
-    std::vector<int> path = descriptor.SelectedIndex;
+    setItems(properties.Items);
+    std::vector<int> path = properties.SelectedIndex;
     for (int& position : path) --position;
     setSelected(path);
 }
 
-ListView::~ListView() {
+void ListView::destroyNative() {
     window->unregisterControl(id);
     if (window->isOpen()) DestroyWindow(hTree);
 }
@@ -114,6 +119,11 @@ std::vector<int> ListView::getSelected() const {
 
 void ListView::setBounds(int left, int top, int width, int height) {
     if (window->isOpen()) MoveWindow(hTree, left, top, width, height, TRUE);
+}
+
+void ListView::notified(Control& control, UINT code) {
+    auto& list = static_cast<ListView&>(control);
+    if ((code == TVN_SELCHANGEDA || code == TVN_SELCHANGEDW) && !list.updating) list.selectionChanged();
 }
 
 } // namespace Luwow::Gui

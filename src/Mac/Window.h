@@ -1,29 +1,21 @@
 #pragma once
 
-#include "IGuiModule.h"
-#include <unordered_map>
+#include "ControlNodes/Window.h"
 
 namespace Luwow::Gui {
 
-class Window : public IWindow {
+class Window final : public ControlNode::Window {
 public:
-    Window(const WindowDescriptor& descriptor);
-    ~Window() override;
-    void show() override;
-    void close() override;
-    bool isOpen() const override { return open; }
+    void createNative(Control* parent, size_t position) override;
+    void destroyNative() override;
     void* getNativeHandle() const override { return nativeWindow; }
-    void setTitle(const std::string& title) override;
     void setBounds(int left, int top, int width, int height) override;
-    void getBounds(int& left, int& top, int& width, int& height) const override;
-    void getContentSize(int& width, int& height) const override;
+    bool isOpen() const override { return open; }
 
     void* getNativeContentView() const;
 
     // The window was moved or resized
-    void boundsChanged() {
-        if (onBoundsChanged) onBoundsChanged();
-    }
+    using ControlNode::Window::boundsChanged;
     // The window is closing, by close() or the user
     void willClose();
     // The main menu its MenuBar shows while it's key, nullptr for the default one
@@ -31,6 +23,12 @@ public:
     void* getMenu() const { return nativeMenu; }
 
 private:
+    void show() override;
+    void close() override;
+    void setTitle(const std::string& title) override;
+    void getBounds(int& left, int& top, int& width, int& height) const override;
+    void getContentSize(int& width, int& height) const override;
+
     bool open = true;
     // Shown and not yet closed, one of the windows the run loop runs for
     bool shown = false;
@@ -39,9 +37,9 @@ private:
     void* nativeDelegate = nullptr;
 };
 
-// The window of a control's parent, a window or a panel or split view in one, and the view its view is a subview of
-Window* windowOf(IControl* parent);
-void* contentViewOf(IControl* parent);
+// The view a control's view is a subview of: its parent's, a window's content view or the view a container's native
+// handle is
+void* contentViewOf(Control& parent);
 // Keeps a button, text field, pop-up button or progress indicator at least the size its content needs, as GTK keeps a
 // widget at its minimum size
 void fitView(void* view);

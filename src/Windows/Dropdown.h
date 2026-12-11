@@ -1,27 +1,29 @@
 #pragma once
 
-#include "IGuiModule.h"
+#include "ControlNodes/Dropdown.h"
 #include <windows.h>
 
 namespace Luwow::Gui {
 
 class Window;
 
-class Dropdown : public IDropdown {
+class Dropdown final : public ControlNode::Dropdown {
 public:
-    Dropdown(const DropdownDescriptor& descriptor, IControl* parent);
-    ~Dropdown();
+    void createNative(Control* parent, size_t position) override;
+    void destroyNative() override;
     void* getNativeHandle() const override { return hCombo; }
-
-    void setItems(const std::vector<std::string>& items) override;
-    void setSelected(int index) override;
-    int getSelected() const override;
     void setBounds(int left, int top, int width, int height) override;
 
 private:
+    void setItems(const std::vector<std::string>& items) override;
+    void setSelected(int index) override;
+    int getSelected() const override;
+    // CBN_SELCHANGE when the user picks an item
+    static void notified(Control& control, UINT code);
+
     Window* window = nullptr;
-    uint16_t id = 0;
     HWND hCombo = nullptr;
+    uint16_t id = 0;
 };
 
 } // namespace Luwow::Gui

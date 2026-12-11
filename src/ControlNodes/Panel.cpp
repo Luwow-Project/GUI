@@ -16,7 +16,7 @@ namespace Luwow::Gui::ControlNode {
 const std::vector<Property<Panel>>& Panel::GetProperties() {
     static const std::vector<Property<Panel>> properties = withDefaultProperties<Panel>({
         stringProperty<Panel, &PanelDescriptor::Title>("Title", [](Panel& panel) {
-            panel.native->setTitle(panel.properties.Title);
+            panel.setTitle(panel.properties.Title);
         }, false),
     });
     return properties;
@@ -36,9 +36,9 @@ bool Panel::holds(const Control& child) {
         || dynamic_cast<const Ribbon*>(&child);
 }
 
-int Panel::getContentInset(lua_State* L, Panel& panel) {
+int Panel::getContentInsetMethod(lua_State* L, Panel& panel) {
     int inset[4] = {};
-    if (panel.native && nativeHandle(panel)) panel.native->getContentInset(inset[0], inset[1], inset[2], inset[3]);
+    if (nativeHandle(panel)) panel.getContentInset(inset[0], inset[1], inset[2], inset[3]);
     lua_createtable(L, 0, 4);
     const char* const sides[] = { "Left", "Top", "Right", "Bottom" };
     for (int i = 0; i < 4; ++i) {
@@ -54,19 +54,6 @@ void Panel::pushHandle(lua_State* L) {
 
 void Panel::readProperties(lua_State* L, int index) {
     readDescriptor<Panel>(L, index, properties);
-}
-
-void Panel::createNative(lua_State* L, Control* parent, size_t position) {
-    (void)L;
-    native.reset(module->createPanel(properties, nativeControl(*parent)));
-    if (auto* split = dynamic_cast<SplitView*>(parent)) split->native->insertPane(position, native.get());
-}
-
-void Panel::destroyNative() {
-    IPanel* pane = native.get();
-    native.reset();
-    auto* split = dynamic_cast<SplitView*>(parent);
-    if (pane && split && split->native) split->native->removePane(pane);
 }
 
 } // namespace Luwow::Gui::ControlNode

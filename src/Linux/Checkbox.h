@@ -1,29 +1,26 @@
 #pragma once
 
-#include "IGuiModule.h"
+#include "ControlNodes/Checkbox.h"
 
 #include <gtkmm/checkbutton.h>
 #include <sigc++/connection.h>
 
 namespace Luwow::Gui {
 
-class Window;
-
-class Checkbox : public ICheckbox {
+class Checkbox final : public ControlNode::Checkbox {
 public:
-    Checkbox(const CheckboxDescriptor& descriptor, IControl* parent);
-    ~Checkbox() override;
+    void createNative(Control* parent, size_t position) override;
+    void destroyNative() override;
     void* getNativeHandle() const override { return check->gobj(); }
-
-    void setCaption(const std::string& caption) override;
-    void setChecked(bool checked) override;
-    bool isChecked() const override;
     void setBounds(int left, int top, int width, int height) override;
 
 private:
-    Window* window = nullptr;
+    void setCaption(const std::string& caption) override;
+    void setChecked(bool checked) override;
+    bool isChecked() const override;
+
     Gtk::CheckButton* check = nullptr;
-    sigc::connection toggled;
+    sigc::connection toggledConnection;
     bool updating = false;
 };
 

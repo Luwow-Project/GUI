@@ -5,11 +5,13 @@
 
 namespace Luwow::Gui {
 
-MenuBar::MenuBar(IWindow* parent) {
-    window = dynamic_cast<Window*>(parent);
-    if (!window) {
-        throw std::runtime_error("Parent window is not a Window");
-    }
+std::shared_ptr<ControlNode::MenuBar> ControlNode::MenuBar::create() {
+    return std::make_shared<Gui::MenuBar>();
+}
+
+void MenuBar::createNative(Control* parent, size_t position) {
+    (void)position;
+    window = windowOf(*parent);
 
     menu = CreateMenu();
     if (!menu) {
@@ -22,19 +24,18 @@ MenuBar::MenuBar(IWindow* parent) {
     DrawMenuBar(window->getHWND());
 }
 
-MenuBar::~MenuBar() {
+void MenuBar::destroyNative() {
     if (!window->isOpen()) return;
     SetMenu(window->getHWND(), NULL);
     DestroyMenu(menu);
     DrawMenuBar(window->getHWND());
 }
 
-void MenuBar::insertMenu(size_t index, IMenu* newMenu) {
-    Menu* added = static_cast<Menu*>(newMenu);
-    if (!InsertMenuA(menu, (UINT)index, MF_BYPOSITION | MF_POPUP | MF_STRING, (UINT_PTR)added->getPopup(), added->getTitle().c_str())) {
+void MenuBar::insertMenu(size_t index, Menu& added) {
+    if (!InsertMenuA(menu, (UINT)index, MF_BYPOSITION | MF_POPUP | MF_STRING, (UINT_PTR)added.getPopup(), added.properties.Title.c_str())) {
         throw std::runtime_error("Failed to add a menu");
     }
-    added->attach(menu, window);
+    added.attach(menu, window);
     DrawMenuBar(window->getHWND());
 }
 

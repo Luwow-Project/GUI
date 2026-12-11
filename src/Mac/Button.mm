@@ -12,25 +12,28 @@
 - (void)clicked:(id)sender {
     (void)sender;
     if (self.cppButton) {
-        if (self.cppButton->onCommand) self.cppButton->onCommand();
+        self.cppButton->pressed();
     }
 }
 @end
 
 namespace Luwow::Gui {
 
-Button::Button(const ButtonDescriptor& descriptor, IControl* parent) {
-    window = windowOf(parent);
+std::shared_ptr<ControlNode::Button> ControlNode::Button::create() {
+    return std::make_shared<Gui::Button>();
+}
 
-    NSView* contentView = (__bridge NSView*)contentViewOf(parent);
+void Button::createNative(Control* parent, size_t position) {
+    (void)position;
+    NSView* contentView = (__bridge NSView*)contentViewOf(*parent);
     if (!contentView) {
         throw std::runtime_error("Parent window has no content view");
     }
 
     @autoreleasepool {
-        NSRect frame = NSMakeRect(descriptor.Left, descriptor.Top, descriptor.Width, descriptor.Height);
+        NSRect frame = NSMakeRect(properties.Left, properties.Top, properties.Width, properties.Height);
         NSButton* button = [[NSButton alloc] initWithFrame:frame];
-        [button setTitle:[NSString stringWithUTF8String:descriptor.Caption.c_str()]];
+        [button setTitle:[NSString stringWithUTF8String:properties.Caption.c_str()]];
         [button setButtonType:NSButtonTypeMomentaryPushIn];
         [button setBezelStyle:NSBezelStyleRounded];
 
@@ -47,7 +50,7 @@ Button::Button(const ButtonDescriptor& descriptor, IControl* parent) {
     fitView(nativeButton);
 }
 
-Button::~Button() {
+void Button::destroyNative() {
     @autoreleasepool {
         if (nativeButton) {
             NSButton* button = (__bridge NSButton*)nativeButton;

@@ -19,10 +19,14 @@ int dividerSize() {
 
 } // namespace
 
-SplitView::SplitView(const SplitViewDescriptor& descriptor, IControl* parent)
-    : vertical(descriptor.Vertical), position(descriptor.DividerPosition),
-      minimumFirst(std::max(0, descriptor.MinimumFirst)), minimumSecond(std::max(0, descriptor.MinimumSecond)) {
-    window = windowOf(parent);
+std::shared_ptr<ControlNode::SplitView> ControlNode::SplitView::create() {
+    return std::make_shared<Gui::SplitView>();
+}
+
+void SplitView::createNative(Control* parent, size_t index) {
+    (void)index;
+    window = windowOf(*parent);
+    position = properties.DividerPosition;
 
     static bool registered = [] {
         WNDCLASSEXA splitClass = {};
@@ -42,11 +46,11 @@ SplitView::SplitView(const SplitViewDescriptor& descriptor, IControl* parent)
         SplitViewClass,
         "",
         WS_VISIBLE | WS_CHILD | WS_CLIPSIBLINGS | WS_CLIPCHILDREN,
-        descriptor.Left,
-        descriptor.Top,
-        descriptor.Width,
-        descriptor.Height,
-        hostOf(parent),
+        properties.Left,
+        properties.Top,
+        properties.Width,
+        properties.Height,
+        hostOf(*parent),
         NULL,
         GetModuleHandle(NULL),
         NULL
@@ -57,14 +61,14 @@ SplitView::SplitView(const SplitViewDescriptor& descriptor, IControl* parent)
     SetWindowLongPtr(hSplit, GWLP_USERDATA, (LONG_PTR)this);
 }
 
-SplitView::~SplitView() {
+void SplitView::destroyNative() {
     if (!window->isOpen()) return;
     SetWindowLongPtr(hSplit, GWLP_USERDATA, 0);
     DestroyWindow(hSplit);
 }
 
 void SplitView::setVertical(bool vertical) {
-    this->vertical = vertical;
+    (void)vertical;
     layout();
 }
 
@@ -77,8 +81,8 @@ void SplitView::setPosition(int position) {
 }
 
 void SplitView::setMinimums(int first, int second) {
-    minimumFirst = std::max(0, first);
-    minimumSecond = std::max(0, second);
+    (void)first;
+    (void)second;
     layout();
 }
 
@@ -92,35 +96,35 @@ int SplitView::getPosition() const {
 
 void SplitView::bounds(int& lowest, int& highest) const {
     int available = std::max(0, length() - dividerSize());
-    lowest = std::min(minimumFirst, available);
-    highest = std::max(lowest, available - minimumSecond);
+    lowest = std::min(std::max(0, properties.MinimumFirst), available);
+    highest = std::max(lowest, available - std::max(0, properties.MinimumSecond));
 }
 
 void SplitView::setBounds(int left, int top, int width, int height) {
     if (window->isOpen()) MoveWindow(hSplit, left, top, width, height, TRUE);
 }
 
-void SplitView::insertPane(size_t index, IPanel* pane) {
+void SplitView::insertPane(size_t index, HWND pane) {
     index = std::min(index, panes.size());
-    panes.insert(panes.begin() + (std::ptrdiff_t)index, { pane, (HWND)pane->getNativeHandle() });
+    panes.insert(panes.begin() + (std::ptrdiff_t)index, pane);
     layout();
 }
 
-void SplitView::removePane(IPanel* pane) {
-    panes.erase(std::remove_if(panes.begin(), panes.end(), [pane](const auto& entry) { return entry.first == pane; }), panes.end());
+void SplitView::removePane(HWND pane) {
+    panes.erase(std::remove(panes.begin(), panes.end(), pane), panes.end());
     layout();
 }
 
 int SplitView::length() const {
     RECT client = {};
     GetClientRect(hSplit, &client);
-    return vertical ? client.bottom : client.right;
+    return properties.Vertical ? client.bottom : client.right;
 }
 
 // Only between two panels
 bool SplitView::onDivider(POINT point) const {
     if (panes.size() < 2) return false;
-    int along = vertical ? point.y : point.x;
+    int along = properties.Vertical ? point.y : point.x;
     int divider = getPosition();
     return along >= divider && along < divider + dividerSize();
 }
@@ -131,28 +135,27 @@ void SplitView::layout() {
     RECT client = {};
     GetClientRect(hSplit, &client);
     if (panes.size() == 1) {
-        MoveWindow(panes[0].second, 0, 0, client.right, client.bottom, TRUE);
+        MoveWindow(panes[0], 0, 0, client.right, client.bottom, TRUE);
         return;
     }
     if (panes.size() < 2) return;
     int first = getPosition();
     int second = first + dividerSize();
-    if (vertical) {
-        MoveWindow(panes[0].second, 0, 0, client.right, first, TRUE);
-        MoveWindow(panes[1].second, 0, second, client.right, std::max(0, (int)client.bottom - second), TRUE);
+    if (properties.Vertical) {
+        MoveWindow(panes[0], 0, 0, client.right, first, TRUE);
+        MoveWindow(panes[1], 0, second, client.right, std::max(0, (int)client.bottom - second), TRUE);
     } else {
-        MoveWindow(panes[0].second, 0, 0, first, client.bottom, TRUE);
-        MoveWindow(panes[1].second, second, 0, std::max(0, (int)client.right - second), client.bottom, TRUE);
+        MoveWindow(panes[0], 0, 0, first, client.bottom, TRUE);
+        MoveWindow(panes[1], second, 0, std::max(0, (int)client.right - second), client.bottom, TRUE);
     }
     if (first == reported) return;
     reported = first;
-    std::function<void()> handler = onPositionChanged;
-    if (handler) handler();
+    positionChanged();
 }
 
-// The handler may remove the split view, so it's called last, from a copy
+// What positionChanged runs may remove the split view, so it's called last
 void SplitView::dragTo(POINT point) {
-    int along = vertical ? point.y : point.x;
+    int along = properties.Vertical ? point.y : point.x;
     int lowest = 0;
     int highest = 0;
     bounds(lowest, highest);
@@ -174,13 +177,13 @@ LRESULT CALLBACK SplitView::Proc(HWND hWnd, UINT message, WPARAM wParam, LPARAM 
             GetCursorPos(&point);
             ScreenToClient(hWnd, &point);
             if ((HWND)wParam != hWnd || (split->grip < 0 && !split->onDivider(point))) break;
-            SetCursor(LoadCursor(NULL, split->vertical ? IDC_SIZENS : IDC_SIZEWE));
+            SetCursor(LoadCursor(NULL, split->properties.Vertical ? IDC_SIZENS : IDC_SIZEWE));
             return TRUE;
         }
         case WM_LBUTTONDOWN: {
             POINT point = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
             if (!split->onDivider(point)) break;
-            split->grip = (split->vertical ? point.y : point.x) - split->getPosition();
+            split->grip = (split->properties.Vertical ? point.y : point.x) - split->getPosition();
             SetCapture(hWnd);
             return 0;
         }

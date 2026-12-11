@@ -1,7 +1,6 @@
 #include "MenuBar.h"
 #include "Handle.h"
 #include "Menu.h"
-#include "Window.h"
 
 namespace Luwow::Gui::ControlNode {
 
@@ -20,12 +19,6 @@ bool MenuBar::acceptsChild(const Control& child) const {
 
 void MenuBar::readProperties(lua_State* L, int index) {
     readDescriptor<MenuBar>(L, index, properties);
-}
-
-void MenuBar::createNative(lua_State* L, Control* parent, size_t position) {
-    (void)L;
-    (void)position;
-    native.reset(module->createMenuBar(Window::containing(*parent)));
 }
 
 } // namespace Luwow::Gui::ControlNode

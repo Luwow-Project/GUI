@@ -1,25 +1,23 @@
 #pragma once
 
-#include "IGuiModule.h"
+#include "ControlNodes/TextArea.h"
 
 namespace Luwow::Gui {
 
-class Window;
-
-class TextArea : public ITextArea {
+class TextArea final : public ControlNode::TextArea {
 public:
-    TextArea(const TextAreaDescriptor& descriptor, IControl* parent);
-    ~TextArea() override;
+    void createNative(Control* parent, size_t position) override;
+    void destroyNative() override;
     void* getNativeHandle() const override { return nativeTextView; }
-
-    void setText(const std::string& text) override;
-    std::string getText() const override;
     void setBounds(int left, int top, int width, int height) override;
 
-    void textChanged();
+    // From its observer: the text changed, which runs textChanged when the user changed it
+    void textDidChange();
 
 private:
-    Window* window = nullptr;
+    void setText(const std::string& text) override;
+    std::string getText() const override;
+
     void* nativeScroll = nullptr;
     void* nativeTextView = nullptr;
     void* nativeObserver = nullptr;

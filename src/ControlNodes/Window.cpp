@@ -2,7 +2,6 @@
 #include "Panel.h"
 #include "MenuBar.h"
 #include "Handle.h"
-#include "ILuauHost.h"
 
 namespace Luwow::Gui::ControlNode {
 
@@ -19,7 +18,7 @@ std::vector<std::shared_ptr<Control>>& windows() {
 const std::vector<Property<Window>>& Window::GetProperties() {
     static const std::vector<Property<Window>> properties = {
         stringProperty<Window, &WindowDescriptor::Title>("Title", [](Window& window) {
-            window.native->setTitle(window.properties.Title);
+            window.setTitle(window.properties.Title);
         }),
         pairProperty<Window, &WindowDescriptor::Left, &WindowDescriptor::Top>("Position", &Window::applyBounds),
         pairProperty<Window, &WindowDescriptor::Width, &WindowDescriptor::Height>("Size", &Window::applyBounds),
@@ -52,57 +51,44 @@ std::string Window::refuseChild(const Control& child) const {
 
 namespace {
 
-const Window* rootWindow(const Control& control) {
-    const Control* root = &control;
+Window* rootWindow(Control& control) {
+    Control* root = &control;
     while (root->parent) root = root->parent;
-    return dynamic_cast<const Window*>(root);
+    return dynamic_cast<Window*>(root);
 }
 
 } // namespace
 
-IWindow* Window::containing(const Control& control) {
-    const Window* window = rootWindow(control);
-    if (!window || !window->native || !window->native->isOpen()) return nullptr;
-    return window->native.get();
+Window* Window::containing(Control& control) {
+    Window* window = rootWindow(control);
+    if (!window || !window->created || !window->isOpen()) return nullptr;
+    return window;
 }
 
-bool Window::isClosed(const Control& control) {
-    const Window* window = rootWindow(control);
-    return window && window->native && !window->native->isOpen();
+bool Window::isClosed(Control& control) {
+    Window* window = rootWindow(control);
+    return window && window->created && !window->isOpen();
 }
 
-int Window::show(lua_State* L, Window& window) {
+int Window::showMethod(lua_State* L, Window& window) {
     (void)L;
-    window.native->show();
+    window.show();
     return 0;
 }
 
-int Window::close(lua_State* L, Window& window) {
+int Window::closeMethod(lua_State* L, Window& window) {
     (void)L;
-    window.native->close();
+    window.close();
     return 0;
 }
 
-void Window::createNative(lua_State* L, Control* parent, size_t position) {
-    (void)L;
-    (void)parent;
-    (void)position;
-    native.reset(module->createWindow(properties));
+void Window::opened() {
     windows().push_back(shared_from_this());
     readBounds();
+}
 
-    // Moved or resized by the user, or by the platform after setBounds
-    std::weak_ptr<Control> weak = shared_from_this();
-    native->onBoundsChanged = [weak] {
-        std::shared_ptr<Control> control = weak.lock();
-        Luwow::Engine::ILuauHost* host = controlHost();
-        if (!control || !control->alive || !host) return;
-        Window& window = static_cast<Window&>(*control);
-        if (window.applyingBounds) return;
-        Luwow::Engine::StateLock lock(host);
-        window.sync(host->getMainState());
-    };
-    native->onClose = eventHandler(*this, "OnClose");
+void Window::boundsChanged() {
+    if (!applyingBounds) syncFromNative(*this);
 }
 
 // The setters start from the bounds the window has now, so the other of Size and Position stays where
@@ -116,15 +102,15 @@ void Window::sync(lua_State* L) {
 void Window::applyBounds(Window& window) {
     const WindowDescriptor& p = window.properties;
     window.applyingBounds = true;
-    window.native->setBounds(p.Left, p.Top, p.Width, p.Height);
+    window.setBounds(p.Left, p.Top, p.Width, p.Height);
     window.applyingBounds = false;
     window.readBounds();
 }
 
 void Window::readBounds() {
-    if (!native || !native->isOpen()) return;
-    native->getBounds(properties.Left, properties.Top, properties.Width, properties.Height);
-    native->getContentSize(properties.ContentWidth, properties.ContentHeight);
+    if (!isOpen()) return;
+    getBounds(properties.Left, properties.Top, properties.Width, properties.Height);
+    getContentSize(properties.ContentWidth, properties.ContentHeight);
 }
 
 } // namespace Luwow::Gui::ControlNode

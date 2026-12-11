@@ -12,21 +12,26 @@ constexpr int ListHeight = 200;
 
 } // namespace
 
-Dropdown::Dropdown(const DropdownDescriptor& descriptor, IControl* parent) {
-    window = windowOf(parent);
+std::shared_ptr<ControlNode::Dropdown> ControlNode::Dropdown::create() {
+    return std::make_shared<Gui::Dropdown>();
+}
 
-    id = window->registerControl(this);
+void Dropdown::createNative(Control* parent, size_t position) {
+    (void)position;
+    window = windowOf(*parent);
 
-    HWND hParent = hostOf(parent);
+    id = window->registerControl(*this, notified);
+
+    HWND hParent = hostOf(*parent);
     hCombo = CreateWindowExA(
         0,
         "COMBOBOX",
         "",
         WS_TABSTOP | WS_VISIBLE | WS_CHILD | WS_CLIPSIBLINGS | WS_VSCROLL | CBS_DROPDOWNLIST,
-        descriptor.Left,
-        descriptor.Top,
-        descriptor.Width,
-        descriptor.Height + ListHeight,
+        properties.Left,
+        properties.Top,
+        properties.Width,
+        properties.Height + ListHeight,
         hParent,
         (HMENU)(UINT_PTR)id,
         (HINSTANCE)GetWindowLongPtr(hParent, GWLP_HINSTANCE),
@@ -36,11 +41,11 @@ Dropdown::Dropdown(const DropdownDescriptor& descriptor, IControl* parent) {
         window->unregisterControl(id);
         throw std::runtime_error("Failed to create dropdown");
     }
-    setItems(descriptor.Items);
-    setSelected(descriptor.SelectedIndex - 1);
+    setItems(properties.Items);
+    setSelected(properties.SelectedIndex - 1);
 }
 
-Dropdown::~Dropdown() {
+void Dropdown::destroyNative() {
     window->unregisterControl(id);
     if (window->isOpen()) DestroyWindow(hCombo);
 }
@@ -63,6 +68,10 @@ int Dropdown::getSelected() const {
 
 void Dropdown::setBounds(int left, int top, int width, int height) {
     if (window->isOpen()) MoveWindow(hCombo, left, top, width, height + ListHeight, TRUE);
+}
+
+void Dropdown::notified(Control& control, UINT code) {
+    if (code == CBN_SELCHANGE) static_cast<Dropdown&>(control).selectionChanged();
 }
 
 } // namespace Luwow::Gui

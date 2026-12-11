@@ -1,6 +1,5 @@
 #include "ListView.h"
 #include "Handle.h"
-#include "Window.h"
 
 namespace Luwow::Gui::ControlNode {
 
@@ -59,18 +58,13 @@ void pushItems(lua_State* L, const std::vector<ListItem>& items) {
     }
 }
 
-void applySelected(ListView& list) {
-    std::vector<int> path = list.properties.SelectedIndex;
+// The 0-based path of the 1-based one
+std::vector<int> fromZero(std::vector<int> path) {
     for (int& position : path) --position;
-    list.native->setSelected(path);
+    return path;
 }
 
-void applyItems(ListView& list) {
-    list.native->setItems(list.properties.Items);
-    applySelected(list);
-}
-
-Property<ListView> itemsProperty() {
+Property<ListView> itemsProperty(void (*apply)(ListView&)) {
     return {
         "Items", "a list of strings and { Text = string, Children = items? } tables", false,
         [](lua_State* L, int index, ListViewDescriptor& descriptor) {
@@ -82,11 +76,11 @@ Property<ListView> itemsProperty() {
         },
         [](lua_State* L, const ListViewDescriptor& descriptor) { pushItems(L, descriptor.Items); },
         [](const ListViewDescriptor& a, const ListViewDescriptor& b) { return a.Items == b.Items; },
-        applyItems,
+        apply,
     };
 }
 
-Property<ListView> selectedIndexProperty() {
+Property<ListView> selectedIndexProperty(void (*apply)(ListView&)) {
     return {
         "SelectedIndex", "the positions of an item at each level, or an empty table for none", false,
         [](lua_State* L, int index, ListViewDescriptor& descriptor) {
@@ -113,7 +107,7 @@ Property<ListView> selectedIndexProperty() {
             }
         },
         [](const ListViewDescriptor& a, const ListViewDescriptor& b) { return a.SelectedIndex == b.SelectedIndex; },
-        applySelected,
+        apply,
     };
 }
 
@@ -121,8 +115,13 @@ Property<ListView> selectedIndexProperty() {
 
 const std::vector<Property<ListView>>& ListView::GetProperties() {
     static const std::vector<Property<ListView>> properties = withDefaultTextProperties<ListView>({
-        itemsProperty(),
-        selectedIndexProperty(),
+        itemsProperty([](ListView& list) {
+            list.setItems(list.properties.Items);
+            list.setSelected(fromZero(list.properties.SelectedIndex));
+        }),
+        selectedIndexProperty([](ListView& list) {
+            list.setSelected(fromZero(list.properties.SelectedIndex));
+        }),
     });
     return properties;
 }
@@ -135,16 +134,9 @@ void ListView::readProperties(lua_State* L, int index) {
     readDescriptor<ListView>(L, index, properties);
 }
 
-void ListView::createNative(lua_State* L, Control* parent, size_t position) {
-    (void)L;
-    (void)position;
-    native.reset(module->createListView(properties, nativeControl(*parent)));
-    native->onSelectionChanged = syncHandler(*this);
-}
-
 void ListView::sync(lua_State* L) {
     ListViewDescriptor before = properties;
-    properties.SelectedIndex = native->getSelected();
+    properties.SelectedIndex = getSelected();
     for (int& position : properties.SelectedIndex) ++position;
     fireChanges(L, *this, before);
 }

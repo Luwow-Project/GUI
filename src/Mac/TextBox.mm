@@ -12,7 +12,7 @@
 - (void)controlTextDidChange:(NSNotification*)notification {
     (void)notification;
     if (self.cppTextBox) {
-        self.cppTextBox->textChanged();
+        self.cppTextBox->textDidChange();
     }
 }
 
@@ -26,18 +26,21 @@
 
 namespace Luwow::Gui {
 
-TextBox::TextBox(const TextBoxDescriptor& descriptor, IControl* parent) {
-    window = windowOf(parent);
+std::shared_ptr<ControlNode::TextBox> ControlNode::TextBox::create() {
+    return std::make_shared<Gui::TextBox>();
+}
 
-    NSView* contentView = (__bridge NSView*)contentViewOf(parent);
+void TextBox::createNative(Control* parent, size_t position) {
+    (void)position;
+    NSView* contentView = (__bridge NSView*)contentViewOf(*parent);
     if (!contentView) {
         throw std::runtime_error("Parent window has no content view");
     }
 
     @autoreleasepool {
-        NSRect frame = NSMakeRect(descriptor.Left, descriptor.Top, descriptor.Width, descriptor.Height);
+        NSRect frame = NSMakeRect(properties.Left, properties.Top, properties.Width, properties.Height);
         NSTextField* field = [[NSTextField alloc] initWithFrame:frame];
-        [field setStringValue:[NSString stringWithUTF8String:descriptor.Text.c_str()]];
+        [field setStringValue:[NSString stringWithUTF8String:properties.Text.c_str()]];
         [field setEditable:YES];
         [field setSelectable:YES];
         [field setBezeled:YES];
@@ -55,7 +58,7 @@ TextBox::TextBox(const TextBoxDescriptor& descriptor, IControl* parent) {
     fitView(nativeField);
 }
 
-TextBox::~TextBox() {
+void TextBox::destroyNative() {
     @autoreleasepool {
         if (nativeField) {
             NSTextField* field = (__bridge NSTextField*)nativeField;
@@ -96,8 +99,8 @@ void TextBox::setBounds(int left, int top, int width, int height) {
     fitView(nativeField);
 }
 
-void TextBox::textChanged() {
-    if (!updating && onTextChanged) onTextChanged();
+void TextBox::textDidChange() {
+    if (!updating) textChanged();
 }
 
 } // namespace Luwow::Gui

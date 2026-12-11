@@ -58,12 +58,11 @@ std::string GetPathFromShellItem(IShellItem* item) {
     return utf8;
 }
 
-HWND GetOwnerHwnd(IWindow* parent) {
+HWND GetOwnerHwnd(ControlNode::Window* parent) {
     if (!parent) {
         return nullptr;
     }
-    Window* parentWindow = dynamic_cast<Window*>(parent);
-    return parentWindow ? parentWindow->getHWND() : nullptr;
+    return static_cast<Window*>(parent)->getHWND();
 }
 
 struct FilterStorage {
@@ -222,7 +221,7 @@ std::vector<std::string> ShowSaveDialog(const FileDialogDescriptor& descriptor, 
 
 } // namespace
 
-std::vector<std::string> showNativeFileDialog(const FileDialogDescriptor& descriptor, IWindow* parent) {
+std::vector<std::string> showNativeFileDialog(const FileDialogDescriptor& descriptor, ControlNode::Window* parent) {
     HRESULT comHr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     HWND owner = GetOwnerHwnd(parent);
 

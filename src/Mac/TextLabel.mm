@@ -6,18 +6,21 @@
 
 namespace Luwow::Gui {
 
-TextLabel::TextLabel(const TextLabelDescriptor& descriptor, IControl* parent) {
-    window = windowOf(parent);
+std::shared_ptr<ControlNode::TextLabel> ControlNode::TextLabel::create() {
+    return std::make_shared<Gui::TextLabel>();
+}
 
-    NSView* contentView = (__bridge NSView*)contentViewOf(parent);
+void TextLabel::createNative(Control* parent, size_t position) {
+    (void)position;
+    NSView* contentView = (__bridge NSView*)contentViewOf(*parent);
     if (!contentView) {
         throw std::runtime_error("Parent window has no content view");
     }
 
     @autoreleasepool {
-        NSRect frame = NSMakeRect(descriptor.Left, descriptor.Top, descriptor.Width, descriptor.Height);
+        NSRect frame = NSMakeRect(properties.Left, properties.Top, properties.Width, properties.Height);
         NSTextField* label = [[NSTextField alloc] initWithFrame:frame];
-        [label setStringValue:[NSString stringWithUTF8String:descriptor.Text.c_str()]];
+        [label setStringValue:[NSString stringWithUTF8String:properties.Text.c_str()]];
         [label setEditable:NO];
         [label setSelectable:NO];
         [label setBezeled:NO];
@@ -29,7 +32,7 @@ TextLabel::TextLabel(const TextLabelDescriptor& descriptor, IControl* parent) {
     fitView(nativeLabel);
 }
 
-TextLabel::~TextLabel() {
+void TextLabel::destroyNative() {
     @autoreleasepool {
         if (nativeLabel) {
             NSTextField* label = (__bridge_transfer NSTextField*)nativeLabel;

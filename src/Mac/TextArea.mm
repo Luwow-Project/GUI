@@ -12,27 +12,26 @@
 - (void)textDidChange:(NSNotification*)notification {
     (void)notification;
     if (self.cppTextArea) {
-        self.cppTextArea->textChanged();
+        self.cppTextArea->textDidChange();
     }
-}
-- (void)boundsDidChange:(NSNotification*)notification {
-    (void)notification;
-    if (self.cppTextArea && self.cppTextArea->onScrolled) self.cppTextArea->onScrolled();
 }
 @end
 
 namespace Luwow::Gui {
 
-TextArea::TextArea(const TextAreaDescriptor& descriptor, IControl* parent) {
-    window = windowOf(parent);
+std::shared_ptr<ControlNode::TextArea> ControlNode::TextArea::create() {
+    return std::make_shared<Gui::TextArea>();
+}
 
-    NSView* contentView = (__bridge NSView*)contentViewOf(parent);
+void TextArea::createNative(Control* parent, size_t position) {
+    (void)position;
+    NSView* contentView = (__bridge NSView*)contentViewOf(*parent);
     if (!contentView) {
         throw std::runtime_error("Parent window has no content view");
     }
 
     @autoreleasepool {
-        NSRect frame = NSMakeRect(descriptor.Left, descriptor.Top, descriptor.Width, descriptor.Height);
+        NSRect frame = NSMakeRect(properties.Left, properties.Top, properties.Width, properties.Height);
         NSScrollView* scroll = [[NSScrollView alloc] initWithFrame:frame];
         [scroll setHasVerticalScroller:YES];
         [scroll setHasHorizontalScroller:NO];
@@ -40,7 +39,7 @@ TextArea::TextArea(const TextAreaDescriptor& descriptor, IControl* parent) {
         [scroll setBorderType:NSBezelBorder];
 
         NSTextView* textView = [[NSTextView alloc] initWithFrame:[[scroll contentView] bounds]];
-        [textView setString:[NSString stringWithUTF8String:descriptor.Text.c_str()]];
+        [textView setString:[NSString stringWithUTF8String:properties.Text.c_str()]];
         [textView setEditable:YES];
         [textView setSelectable:YES];
         [textView setRichText:NO];
@@ -54,12 +53,6 @@ TextArea::TextArea(const TextAreaDescriptor& descriptor, IControl* parent) {
                                                  selector:@selector(textDidChange:)
                                                      name:NSTextDidChangeNotification
                                                    object:textView];
-        // The clip view's bounds move as the text scrolls
-        [[scroll contentView] setPostsBoundsChangedNotifications:YES];
-        [[NSNotificationCenter defaultCenter] addObserver:observer
-                                                 selector:@selector(boundsDidChange:)
-                                                     name:NSViewBoundsDidChangeNotification
-                                                   object:[scroll contentView]];
 
         [contentView addSubview:scroll];
 
@@ -69,7 +62,7 @@ TextArea::TextArea(const TextAreaDescriptor& descriptor, IControl* parent) {
     }
 }
 
-TextArea::~TextArea() {
+void TextArea::destroyNative() {
     @autoreleasepool {
         if (nativeObserver) {
             LuwowTextAreaObserver* observer = (__bridge LuwowTextAreaObserver*)nativeObserver;
@@ -118,8 +111,8 @@ void TextArea::setBounds(int left, int top, int width, int height) {
     [scroll setFrame:NSMakeRect(left, top, width, height)];
 }
 
-void TextArea::textChanged() {
-    if (!updating && onTextChanged) onTextChanged();
+void TextArea::textDidChange() {
+    if (!updating) textChanged();
 }
 
 } // namespace Luwow::Gui

@@ -1,24 +1,21 @@
 #pragma once
 
-#include "IGuiModule.h"
+#include "ControlNodes/TextLabel.h"
 
 #include <gtkmm/label.h>
 
 namespace Luwow::Gui {
 
-class Window;
-
-class TextLabel : public ITextLabel {
+class TextLabel final : public ControlNode::TextLabel {
 public:
-    TextLabel(const TextLabelDescriptor& descriptor, IControl* parent);
-    ~TextLabel() override;
+    void createNative(Control* parent, size_t position) override;
+    void destroyNative() override;
     void* getNativeHandle() const override { return label->gobj(); }
-
-    void setText(const std::string& text) override;
     void setBounds(int left, int top, int width, int height) override;
 
 private:
-    Window* window = nullptr;
+    void setText(const std::string& text) override;
+
     Gtk::Label* label = nullptr;
 };
 

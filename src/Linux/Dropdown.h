@@ -1,27 +1,24 @@
 #pragma once
 
-#include "IGuiModule.h"
+#include "ControlNodes/Dropdown.h"
 
 #include <gtkmm/comboboxtext.h>
 #include <sigc++/connection.h>
 
 namespace Luwow::Gui {
 
-class Window;
-
-class Dropdown : public IDropdown {
+class Dropdown final : public ControlNode::Dropdown {
 public:
-    Dropdown(const DropdownDescriptor& descriptor, IControl* parent);
-    ~Dropdown() override;
+    void createNative(Control* parent, size_t position) override;
+    void destroyNative() override;
     void* getNativeHandle() const override { return combo->gobj(); }
-
-    void setItems(const std::vector<std::string>& items) override;
-    void setSelected(int index) override;
-    int getSelected() const override;
     void setBounds(int left, int top, int width, int height) override;
 
 private:
-    Window* window = nullptr;
+    void setItems(const std::vector<std::string>& items) override;
+    void setSelected(int index) override;
+    int getSelected() const override;
+
     Gtk::ComboBoxText* combo = nullptr;
     sigc::connection changed;
     bool updating = false;

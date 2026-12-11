@@ -44,21 +44,23 @@ NSSplitView* splitViewOf(void* view) {
 
 } // namespace
 
-SplitView::SplitView(const SplitViewDescriptor& descriptor, IControl* parent)
-    : position(descriptor.DividerPosition), minimumFirst(std::max(0, descriptor.MinimumFirst)),
-      minimumSecond(std::max(0, descriptor.MinimumSecond)) {
-    window = windowOf(parent);
+std::shared_ptr<ControlNode::SplitView> ControlNode::SplitView::create() {
+    return std::make_shared<Gui::SplitView>();
+}
 
-    NSView* contentView = (__bridge NSView*)contentViewOf(parent);
+void SplitView::createNative(Control* parent, size_t index) {
+    (void)index;
+    position = properties.DividerPosition;
+    NSView* contentView = (__bridge NSView*)contentViewOf(*parent);
     if (!contentView) {
         throw std::runtime_error("Parent window has no content view");
     }
 
     @autoreleasepool {
-        NSRect frame = NSMakeRect(descriptor.Left, descriptor.Top, descriptor.Width, descriptor.Height);
+        NSRect frame = NSMakeRect(properties.Left, properties.Top, properties.Width, properties.Height);
         NSSplitView* split = [[NSSplitView alloc] initWithFrame:frame];
         // Its dividers are vertical when its panels are side by side
-        [split setVertical:!descriptor.Vertical];
+        [split setVertical:!properties.Vertical];
         [split setDividerStyle:NSSplitViewDividerStyleThin];
 
         LuwowSplitViewDelegate* delegate = [[LuwowSplitViewDelegate alloc] init];
@@ -71,7 +73,7 @@ SplitView::SplitView(const SplitViewDescriptor& descriptor, IControl* parent)
     }
 }
 
-SplitView::~SplitView() {
+void SplitView::destroyNative() {
     @autoreleasepool {
         if (nativeView) {
             NSSplitView* split = (__bridge_transfer NSSplitView*)nativeView;
@@ -99,16 +101,24 @@ void SplitView::setPosition(int position) {
     NSSplitView* split = splitViewOf(nativeView);
     if ([[split subviews] count] < 2) return;
     CGFloat available = std::max<CGFloat>(0, ([split isVertical] ? NSWidth([split bounds]) : NSHeight([split bounds])) - [split dividerThickness]);
-    CGFloat lowest = std::min<CGFloat>(minimumFirst, available);
-    CGFloat highest = std::max<CGFloat>(lowest, available - minimumSecond);
+    CGFloat lowest = std::min<CGFloat>(getMinimumFirst(), available);
+    CGFloat highest = std::max<CGFloat>(lowest, available - getMinimumSecond());
     CGFloat wanted = position > 0 ? position : available / 2;
     [split setPosition:std::clamp(wanted, lowest, highest) ofDividerAtIndex:0];
 }
 
 void SplitView::setMinimums(int first, int second) {
-    minimumFirst = std::max(0, first);
-    minimumSecond = std::max(0, second);
+    (void)first;
+    (void)second;
     setPosition(getPosition());
+}
+
+int SplitView::getMinimumFirst() const {
+    return std::max(0, properties.MinimumFirst);
+}
+
+int SplitView::getMinimumSecond() const {
+    return std::max(0, properties.MinimumSecond);
 }
 
 int SplitView::getPosition() const {
@@ -122,9 +132,9 @@ void SplitView::setBounds(int left, int top, int width, int height) {
     [splitViewOf(nativeView) setFrame:NSMakeRect(left, top, width, height)];
 }
 
-void SplitView::insertPane(size_t index, IPanel* pane) {
+void SplitView::insertPane(size_t index, void* pane) {
     NSSplitView* split = splitViewOf(nativeView);
-    NSView* view = (__bridge NSView*)pane->getNativeHandle();
+    NSView* view = (__bridge NSView*)pane;
     NSView* first = [[split subviews] firstObject];
     if (index == 0 && first) [split addSubview:view positioned:NSWindowBelow relativeTo:first];
     else [split addSubview:view];
@@ -132,9 +142,7 @@ void SplitView::insertPane(size_t index, IPanel* pane) {
     setPosition(position);
 }
 
-// Its view is already out of the split view
-void SplitView::removePane(IPanel* pane) {
-    (void)pane;
+void SplitView::removePane() {
     [splitViewOf(nativeView) adjustSubviews];
 }
 
@@ -143,8 +151,8 @@ void SplitView::moved() {
     NSSplitView* split = splitViewOf(nativeView);
     if ([[split subviews] count] >= 2 && !placing) {
         CGFloat available = std::max<CGFloat>(0, ([split isVertical] ? NSWidth([split bounds]) : NSHeight([split bounds])) - [split dividerThickness]);
-        CGFloat lowest = std::min<CGFloat>(minimumFirst, available);
-        CGFloat highest = std::max<CGFloat>(lowest, available - minimumSecond);
+        CGFloat lowest = std::min<CGFloat>(getMinimumFirst(), available);
+        CGFloat highest = std::max<CGFloat>(lowest, available - getMinimumSecond());
         CGFloat now = getPosition();
         if (now < lowest || now > highest) {
             placing = true;
@@ -152,8 +160,7 @@ void SplitView::moved() {
             placing = false;
         }
     }
-    std::function<void()> handler = onPositionChanged;
-    if (handler) handler();
+    positionChanged();
 }
 
 } // namespace Luwow::Gui

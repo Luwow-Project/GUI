@@ -1,40 +1,34 @@
 #include "TextArea.h"
 #include "Window.h"
 
-#include <stdexcept>
-
 namespace Luwow::Gui {
 
-TextArea::TextArea(const TextAreaDescriptor& descriptor, IControl* parent) {
-    window = windowOf(parent);
+std::shared_ptr<ControlNode::TextArea> ControlNode::TextArea::create() {
+    return std::make_shared<Gui::TextArea>();
+}
 
+void TextArea::createNative(Control* parent, size_t position) {
+    (void)position;
     textView = Gtk::manage(new Gtk::TextView());
-    textView->get_buffer()->set_text(descriptor.Text);
+    textView->get_buffer()->set_text(properties.Text);
     textView->set_wrap_mode(Gtk::WRAP_WORD_CHAR);
 
     scrolled = Gtk::manage(new Gtk::ScrolledWindow());
     scrolled->set_policy(Gtk::POLICY_AUTOMATIC, Gtk::POLICY_AUTOMATIC);
     scrolled->add(*textView);
-    if (descriptor.Width > 0 && descriptor.Height > 0) {
-        scrolled->set_size_request(descriptor.Width, descriptor.Height);
+    if (properties.Width > 0 && properties.Height > 0) {
+        scrolled->set_size_request(properties.Width, properties.Height);
     }
-    areaOf(parent)->put(*scrolled, descriptor.Left, descriptor.Top);
+    areaOf(*parent)->put(*scrolled, properties.Left, properties.Top);
     scrolled->show_all();
 
     changed = textView->get_buffer()->signal_changed().connect([this] {
-        if (!updating && onTextChanged) onTextChanged();
+        if (!updating) textChanged();
     });
-    auto scroll = [this] {
-        if (onScrolled) onScrolled();
-    };
-    scrolledVertically = scrolled->get_vadjustment()->signal_value_changed().connect(scroll);
-    scrolledHorizontally = scrolled->get_hadjustment()->signal_value_changed().connect(scroll);
 }
 
-TextArea::~TextArea() {
+void TextArea::destroyNative() {
     changed.disconnect();
-    scrolledVertically.disconnect();
-    scrolledHorizontally.disconnect();
     delete scrolled;
 }
 

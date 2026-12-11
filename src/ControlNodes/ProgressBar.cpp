@@ -5,7 +5,7 @@ namespace Luwow::Gui::ControlNode {
 
 namespace {
 
-Property<ProgressBar> valueProperty() {
+Property<ProgressBar> valueProperty(void (*apply)(ProgressBar&)) {
     return {
         "Value", "a number from 0 to 1", false,
         [](lua_State* L, int index, ProgressBarDescriptor& descriptor) {
@@ -17,7 +17,7 @@ Property<ProgressBar> valueProperty() {
         },
         [](lua_State* L, const ProgressBarDescriptor& descriptor) { lua_pushnumber(L, descriptor.Value); },
         [](const ProgressBarDescriptor& a, const ProgressBarDescriptor& b) { return a.Value == b.Value; },
-        [](ProgressBar& bar) { bar.native->setValue(bar.properties.Value); },
+        apply,
     };
 }
 
@@ -25,9 +25,11 @@ Property<ProgressBar> valueProperty() {
 
 const std::vector<Property<ProgressBar>>& ProgressBar::GetProperties() {
     static const std::vector<Property<ProgressBar>> properties = withDefaultProperties<ProgressBar>({
-        valueProperty(),
+        valueProperty([](ProgressBar& bar) {
+            bar.setValue(bar.properties.Value);
+        }),
         boolProperty<ProgressBar, &ProgressBarDescriptor::Indeterminate>("Indeterminate", [](ProgressBar& bar) {
-            bar.native->setIndeterminate(bar.properties.Indeterminate);
+            bar.setIndeterminate(bar.properties.Indeterminate);
         }),
     });
     return properties;
@@ -39,12 +41,6 @@ void ProgressBar::pushHandle(lua_State* L) {
 
 void ProgressBar::readProperties(lua_State* L, int index) {
     readDescriptor<ProgressBar>(L, index, properties);
-}
-
-void ProgressBar::createNative(lua_State* L, Control* parent, size_t position) {
-    (void)L;
-    (void)position;
-    native.reset(module->createProgressBar(properties, nativeControl(*parent)));
 }
 
 } // namespace Luwow::Gui::ControlNode

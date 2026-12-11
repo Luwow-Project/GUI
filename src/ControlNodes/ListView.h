@@ -10,18 +10,25 @@ class ListView : public Control {
 public:
     static constexpr const char* TypeName = "ListView";
     static const std::vector<Property<ListView>>& GetProperties();
+    // Made by the platform, as its kind of ListView
+    static std::shared_ptr<ListView> create();
 
-    using Control::Control;
     const char* typeName() const override { return TypeName; }
     void pushHandle(lua_State* L) override;
     const DefaultDescriptor* defaultDescriptor() const override { return &properties; }
     void readProperties(lua_State* L, int index) override;
-    void createNative(lua_State* L, Control* parent, size_t position) override;
-    void destroyNative() override { native.reset(); }
     void sync(lua_State* L) override;
 
     ListViewDescriptor properties;
-    std::unique_ptr<IListView> native;
+
+protected:
+    // The platform's. A path is the 0-based positions of an item at each level, empty for none.
+    virtual void setItems(const std::vector<ListItem>& items) = 0;
+    virtual void setSelected(const std::vector<int>& path) = 0;
+    virtual std::vector<int> getSelected() const = 0;
+
+    // For the platform: the user picked an item
+    void selectionChanged() { syncFromNative(*this); }
 };
 
 } // namespace Luwow::Gui::ControlNode

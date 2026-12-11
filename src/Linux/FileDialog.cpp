@@ -5,7 +5,6 @@
 #include <gtkmm/filefilter.h>
 #include <glibmm/convert.h>
 #include <memory>
-#include <stdexcept>
 
 namespace Luwow::Gui {
 namespace {
@@ -136,20 +135,13 @@ void applyCommonSettings(Gtk::FileChooser& chooser, const FileDialogDescriptor& 
     }
 }
 
-Gtk::Window* ownerWindow(IWindow* parent) {
-    if (!parent) {
-        return nullptr;
-    }
-    Window* parentWindow = dynamic_cast<Window*>(parent);
-    if (!parentWindow || !parentWindow->getGtkWindow()) {
-        throw std::runtime_error("Parent window is not a Window");
-    }
-    return parentWindow->getGtkWindow();
+Gtk::Window* ownerWindow(ControlNode::Window* parent) {
+    return parent ? static_cast<Window*>(parent)->getGtkWindow() : nullptr;
 }
 
 } // namespace
 
-std::vector<std::string> showNativeFileDialog(const FileDialogDescriptor& descriptor, IWindow* parent) {
+std::vector<std::string> showNativeFileDialog(const FileDialogDescriptor& descriptor, ControlNode::Window* parent) {
     Gtk::Window* owner = ownerWindow(parent);
     const Gtk::FileChooserAction action = dialogAction(descriptor);
 

@@ -2,27 +2,26 @@
 #include "Menu.h"
 #include "Window.h"
 
-#include <stdexcept>
-
 namespace Luwow::Gui {
 
-MenuBar::MenuBar(IWindow* parent) {
-    Window* window = dynamic_cast<Window*>(parent);
-    if (!window) {
-        throw std::runtime_error("Parent window is not a Window");
-    }
+std::shared_ptr<ControlNode::MenuBar> ControlNode::MenuBar::create() {
+    return std::make_shared<Gui::MenuBar>();
+}
 
+// Its parent is its window
+void MenuBar::createNative(Control* parent, size_t position) {
+    (void)position;
     menuBar = Gtk::manage(new Gtk::MenuBar());
-    window->setMenuBar(*menuBar);
+    static_cast<Window*>(parent)->setMenuBar(*menuBar);
 }
 
 // Its menus are gone first
-MenuBar::~MenuBar() {
+void MenuBar::destroyNative() {
     delete menuBar;
 }
 
-void MenuBar::insertMenu(size_t index, IMenu* menu) {
-    Gtk::MenuItem* title = static_cast<Menu*>(menu)->getTitleItem();
+void MenuBar::insertMenu(size_t index, Menu& menu) {
+    Gtk::MenuItem* title = menu.getTitleItem();
     menuBar->insert(*title, (int)index);
     title->show();
 }

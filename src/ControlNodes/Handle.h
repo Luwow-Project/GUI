@@ -53,13 +53,13 @@ public:
     int setProperty(lua_State* L) {
         N& control = self(L);
         const Property<N>& property = find(L);
-        if (control.native) control.sync(L);
+        if (control.created) control.sync(L);
         typename Property<N>::Descriptor before = control.properties;
         if (!property.set(L, 3, control.properties)) {
             luaL_error(L, "%s's %s must be %s, got %s", Name, property.name, property.expected, describeValue(L, 3).c_str());
         }
         if (property.equal(before, control.properties)) return 0;
-        if (control.native) {
+        if (control.created) {
             control.applying = true;
             try {
                 property.apply(control);
@@ -145,7 +145,7 @@ public:
         if (child && !child->alive) luaL_error(L, "the %s was removed", child->typeName());
         size_t position = lua_isnoneornil(L, 3) ? control.children.size() : positionOf(L, control, 3, true);
         if (child) attachControl(L, child, control, position);
-        else child = buildControl(L, 2, control.module, &control, position);
+        else child = buildControl(L, 2, &control, position);
         pushControl(L, child);
         return 1;
     }
@@ -164,8 +164,8 @@ public:
             { "bindToPropertyChanged", &Handle::bindToPropertyChanged },
         };
         // A control made only to ask what every control of N has
-        N prototype(nullptr);
-        if (prototype.takesChildren()) {
+        std::shared_ptr<N> prototype = N::create();
+        if (prototype->takesChildren()) {
             methods.push_back({ "add", &Handle::add });
             methods.push_back({ "remove", &Handle::remove });
         }
@@ -183,9 +183,9 @@ public:
         }
 
         // Read from the native control, whose resizes fire its Changed signal
-        if (prototype.defaultDescriptor()) properties.push_back({ "AbsoluteSize", &Handle::getAbsoluteSize, nullptr });
+        if (prototype->defaultDescriptor()) properties.push_back({ "AbsoluteSize", &Handle::getAbsoluteSize, nullptr });
         for (const PropertyDef& property : properties) PropertyNames().insert(property.name);
-        for (const char* event : prototype.events()) {
+        for (const char* event : prototype->events()) {
             properties.push_back({ event, &Handle::getEvent, nullptr });
         }
         for (const MethodDef& method : methods) Members()[method.name] = Member::Method;

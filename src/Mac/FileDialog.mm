@@ -1,6 +1,7 @@
 #import <Cocoa/Cocoa.h>
 
 #include "FileDialog.h"
+#include "ControlNodes/Window.h"
 
 #include <string>
 #include <vector>
@@ -47,7 +48,7 @@ void ApplyCommonPanelSettings(NSSavePanel* panel, const FileDialogDescriptor& de
     }
 }
 
-NSModalResponse RunPanel(NSSavePanel* panel, IWindow* parent) {
+NSModalResponse RunPanel(NSSavePanel* panel, ControlNode::Window* parent) {
     NSWindow* owner = parent ? (__bridge NSWindow*)parent->getNativeHandle() : nil;
     if (!owner) {
         return [panel runModal];
@@ -64,7 +65,7 @@ NSModalResponse RunPanel(NSSavePanel* panel, IWindow* parent) {
 
 } // namespace
 
-std::vector<std::string> showNativeFileDialog(const FileDialogDescriptor& descriptor, IWindow* parent) {
+std::vector<std::string> showNativeFileDialog(const FileDialogDescriptor& descriptor, ControlNode::Window* parent) {
     std::vector<std::string> paths;
 
     @autoreleasepool {

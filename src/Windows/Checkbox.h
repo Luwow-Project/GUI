@@ -1,27 +1,29 @@
 #pragma once
 
-#include "IGuiModule.h"
+#include "ControlNodes/Checkbox.h"
 #include <windows.h>
 
 namespace Luwow::Gui {
 
 class Window;
 
-class Checkbox : public ICheckbox {
+class Checkbox final : public ControlNode::Checkbox {
 public:
-    Checkbox(const CheckboxDescriptor& descriptor, IControl* parent);
-    ~Checkbox();
+    void createNative(Control* parent, size_t position) override;
+    void destroyNative() override;
     void* getNativeHandle() const override { return hCheck; }
-
-    void setCaption(const std::string& caption) override;
-    void setChecked(bool checked) override;
-    bool isChecked() const override;
     void setBounds(int left, int top, int width, int height) override;
 
 private:
+    void setCaption(const std::string& caption) override;
+    void setChecked(bool checked) override;
+    bool isChecked() const override;
+    // BN_CLICKED when the user toggles it
+    static void notified(Control& control, UINT code);
+
     Window* window = nullptr;
-    uint16_t id = 0;
     HWND hCheck = nullptr;
+    uint16_t id = 0;
 };
 
 } // namespace Luwow::Gui

@@ -9,7 +9,7 @@ namespace Luwow::Gui::ControlNode {
 namespace {
 
 // "Horizontal", side by side, or "Vertical", one above the other
-Property<SplitView> orientationProperty() {
+Property<SplitView> orientationProperty(void (*apply)(SplitView&)) {
     return {
         "Orientation", "\"Horizontal\" or \"Vertical\"", false,
         [](lua_State* L, int index, SplitViewDescriptor& descriptor) {
@@ -24,7 +24,7 @@ Property<SplitView> orientationProperty() {
             lua_pushstring(L, descriptor.Vertical ? "Vertical" : "Horizontal");
         },
         [](const SplitViewDescriptor& a, const SplitViewDescriptor& b) { return a.Vertical == b.Vertical; },
-        [](SplitView& split) { split.native->setVertical(split.properties.Vertical); },
+        apply,
     };
 }
 
@@ -32,12 +32,14 @@ Property<SplitView> orientationProperty() {
 
 const std::vector<Property<SplitView>>& SplitView::GetProperties() {
     static const std::vector<Property<SplitView>> properties = withDefaultProperties<SplitView>({
-        orientationProperty(),
+        orientationProperty([](SplitView& split) {
+            split.setVertical(split.properties.Vertical);
+        }),
         countProperty<SplitView, &SplitViewDescriptor::DividerPosition>("DividerPosition", [](SplitView& split) {
-            split.native->setPosition(split.properties.DividerPosition);
+            split.setPosition(split.properties.DividerPosition);
         }),
         pairProperty<SplitView, &SplitViewDescriptor::MinimumFirst, &SplitViewDescriptor::MinimumSecond>("MinimumPaneSizes", [](SplitView& split) {
-            split.native->setMinimums(split.properties.MinimumFirst, split.properties.MinimumSecond);
+            split.setMinimums(split.properties.MinimumFirst, split.properties.MinimumSecond);
         }),
     });
     return properties;
@@ -61,16 +63,9 @@ void SplitView::readProperties(lua_State* L, int index) {
     readDescriptor<SplitView>(L, index, properties);
 }
 
-void SplitView::createNative(lua_State* L, Control* parent, size_t position) {
-    (void)L;
-    (void)position;
-    native.reset(module->createSplitView(properties, nativeControl(*parent)));
-    native->onPositionChanged = syncHandler(*this);
-}
-
 void SplitView::sync(lua_State* L) {
     SplitViewDescriptor before = properties;
-    properties.DividerPosition = native->getPosition();
+    properties.DividerPosition = getPosition();
     fireChanges(L, *this, before);
 }
 

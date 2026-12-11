@@ -5,21 +5,26 @@
 
 namespace Luwow::Gui {
 
-Button::Button(const ButtonDescriptor& descriptor, IControl* parent) {
-    window = windowOf(parent);
+std::shared_ptr<ControlNode::Button> ControlNode::Button::create() {
+    return std::make_shared<Gui::Button>();
+}
 
-    id = window->registerControl(this);
+void Button::createNative(Control* parent, size_t position) {
+    (void)position;
+    window = windowOf(*parent);
 
-    HWND hParent = hostOf(parent);
+    id = window->registerControl(*this, notified);
+
+    HWND hParent = hostOf(*parent);
     hButton = CreateWindowExA(
         0,
         "BUTTON",
-        descriptor.Caption.c_str(),
+        properties.Caption.c_str(),
         WS_TABSTOP | WS_VISIBLE | WS_CHILD | WS_CLIPSIBLINGS | BS_DEFPUSHBUTTON,
-        descriptor.Left,
-        descriptor.Top,
-        descriptor.Width,
-        descriptor.Height,
+        properties.Left,
+        properties.Top,
+        properties.Width,
+        properties.Height,
         hParent,
         (HMENU)(UINT_PTR)id,
         (HINSTANCE)GetWindowLongPtr(hParent, GWLP_HINSTANCE),
@@ -31,7 +36,7 @@ Button::Button(const ButtonDescriptor& descriptor, IControl* parent) {
     }
 }
 
-Button::~Button() {
+void Button::destroyNative() {
     window->unregisterControl(id);
     if (window->isOpen()) DestroyWindow(hButton);
 }
@@ -42,6 +47,10 @@ void Button::setCaption(const std::string& caption) {
 
 void Button::setBounds(int left, int top, int width, int height) {
     if (window->isOpen()) MoveWindow(hButton, left, top, width, height, TRUE);
+}
+
+void Button::notified(Control& control, UINT code) {
+    if (code == BN_CLICKED) static_cast<Button&>(control).pressed();
 }
 
 } // namespace Luwow::Gui

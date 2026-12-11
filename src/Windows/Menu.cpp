@@ -1,18 +1,29 @@
 #include "Menu.h"
+#include "MenuBar.h"
 #include "MenuItem.h"
 #include "Window.h"
 #include <stdexcept>
 
 namespace Luwow::Gui {
 
-Menu::Menu(const MenuDescriptor& descriptor) : title(descriptor.Title) {
+std::shared_ptr<ControlNode::Menu> ControlNode::Menu::create() {
+    return std::make_shared<Gui::Menu>();
+}
+
+void Menu::createNative(Control* parent, size_t position) {
     popup = CreatePopupMenu();
     if (!popup) {
         throw std::runtime_error("Failed to create menu");
     }
+    try {
+        static_cast<MenuBar*>(parent)->insertMenu(position, *this);
+    } catch (...) {
+        DestroyMenu(popup);
+        throw;
+    }
 }
 
-Menu::~Menu() {
+void Menu::destroyNative() {
     if (!bar) {
         DestroyMenu(popup);
         return;
@@ -39,7 +50,6 @@ int Menu::positionInBar() const {
 }
 
 void Menu::setTitle(const std::string& title) {
-    this->title = title;
     if (!bar || !window->isOpen()) return;
     int position = positionInBar();
     if (position < 0) return;
@@ -47,12 +57,11 @@ void Menu::setTitle(const std::string& title) {
     DrawMenuBar(window->getHWND());
 }
 
-void Menu::insertItem(size_t index, IMenuItem* item) {
-    MenuItem* menuItem = static_cast<MenuItem*>(item);
-    if (!InsertMenuA(popup, (UINT)index, MF_BYPOSITION | MF_STRING, menuItem->getId(), menuItem->getTitle().c_str())) {
+void Menu::insertItem(size_t index, MenuItem& item) {
+    if (!InsertMenuA(popup, (UINT)index, MF_BYPOSITION | MF_STRING, item.getId(), item.properties.Title.c_str())) {
         throw std::runtime_error("Failed to add a menu item");
     }
-    menuItem->attach(popup);
+    item.attach(popup);
 }
 
 } // namespace Luwow::Gui

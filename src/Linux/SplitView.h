@@ -1,6 +1,6 @@
 #pragma once
 
-#include "IGuiModule.h"
+#include "ControlNodes/SplitView.h"
 
 #include <gtkmm/paned.h>
 #include <sigc++/connection.h>
@@ -8,39 +8,36 @@
 
 namespace Luwow::Gui {
 
-class Window;
-
 // GTK's paned, with its panels in order as its first and second child
-class SplitView : public ISplitView {
+class SplitView final : public ControlNode::SplitView {
 public:
-    SplitView(const SplitViewDescriptor& descriptor, IControl* parent);
-    ~SplitView() override;
+    void createNative(Control* parent, size_t position) override;
+    void destroyNative() override;
     void* getNativeHandle() const override { return paned->gobj(); }
+    void setBounds(int left, int top, int width, int height) override;
+    // A panel's area, put in at the index among its panes
+    void insertPane(size_t index, Gtk::Widget& pane);
+    // A pane whose widget is gone, which is only compared
+    void removePane(Gtk::Widget* pane);
 
+private:
+    // Its properties have the minimums
     void setVertical(bool vertical) override;
     void setPosition(int position) override;
     void setMinimums(int first, int second) override;
     int getPosition() const override;
-    void setBounds(int left, int top, int width, int height) override;
-    void insertPane(size_t index, IPanel* pane) override;
-    void removePane(IPanel* pane) override;
 
-    Window* getWindow() const { return window; }
-
-private:
-    // Puts the panels in as the paned's children, in order
+    // Puts the panes in as the paned's children, in order
     void arrange();
-    // Gives the panels their minimums as their size requests
+    // Gives the panes their minimums as their size requests
     void requestMinimums();
-    // The position kept within the panels' minimums
+    // The position kept within the panes' minimums
     int clamped(int position) const;
 
-    Window* window = nullptr;
     Gtk::Paned* paned = nullptr;
-    std::vector<IPanel*> panes;
+    // In order
+    std::vector<Gtk::Widget*> panes;
     sigc::connection moved;
-    int minimumFirst = 0;
-    int minimumSecond = 0;
 };
 
 } // namespace Luwow::Gui

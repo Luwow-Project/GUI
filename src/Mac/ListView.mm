@@ -54,7 +54,7 @@
 
 - (void)outlineViewSelectionDidChange:(NSNotification*)notification {
     (void)notification;
-    if (self.cppList) self.cppList->selectionChanged();
+    if (self.cppList) self.cppList->selectionDidChange();
 }
 @end
 
@@ -75,16 +75,19 @@ NSArray<LuwowListNode*>* makeNodes(const std::vector<ListItem>& items) {
 
 } // namespace
 
-ListView::ListView(const ListViewDescriptor& descriptor, IControl* parent) {
-    window = windowOf(parent);
+std::shared_ptr<ControlNode::ListView> ControlNode::ListView::create() {
+    return std::make_shared<Gui::ListView>();
+}
 
-    NSView* contentView = (__bridge NSView*)contentViewOf(parent);
+void ListView::createNative(Control* parent, size_t position) {
+    (void)position;
+    NSView* contentView = (__bridge NSView*)contentViewOf(*parent);
     if (!contentView) {
         throw std::runtime_error("Parent window has no content view");
     }
 
     @autoreleasepool {
-        NSRect frame = NSMakeRect(descriptor.Left, descriptor.Top, descriptor.Width, descriptor.Height);
+        NSRect frame = NSMakeRect(properties.Left, properties.Top, properties.Width, properties.Height);
         NSScrollView* scroll = [[NSScrollView alloc] initWithFrame:frame];
         [scroll setHasVerticalScroller:YES];
         [scroll setHasHorizontalScroller:NO];
@@ -115,13 +118,13 @@ ListView::ListView(const ListViewDescriptor& descriptor, IControl* parent) {
         nativeOutline = (__bridge_retained void*)outline;
         nativeSource = (__bridge_retained void*)source;
     }
-    setItems(descriptor.Items);
-    std::vector<int> path = descriptor.SelectedIndex;
-    for (int& position : path) --position;
+    setItems(properties.Items);
+    std::vector<int> path = properties.SelectedIndex;
+    for (int& index : path) --index;
     setSelected(path);
 }
 
-ListView::~ListView() {
+void ListView::destroyNative() {
     @autoreleasepool {
         if (nativeOutline) {
             NSOutlineView* outline = (__bridge NSOutlineView*)nativeOutline;

@@ -34,16 +34,20 @@ NSTabView* tabViewOf(void* view) {
 
 } // namespace
 
-Ribbon::Ribbon(const RibbonDescriptor& descriptor, IControl* parent) : wanted(descriptor.SelectedTab - 1) {
-    window = windowOf(parent);
+std::shared_ptr<ControlNode::Ribbon> ControlNode::Ribbon::create() {
+    return std::make_shared<Gui::Ribbon>();
+}
 
-    NSView* contentView = (__bridge NSView*)contentViewOf(parent);
+void Ribbon::createNative(Control* parent, size_t position) {
+    (void)position;
+    wanted = properties.SelectedTab - 1;
+    NSView* contentView = (__bridge NSView*)contentViewOf(*parent);
     if (!contentView) {
         throw std::runtime_error("Parent window has no content view");
     }
 
     @autoreleasepool {
-        NSRect frame = NSMakeRect(descriptor.Left, descriptor.Top, descriptor.Width, descriptor.Height);
+        NSRect frame = NSMakeRect(properties.Left, properties.Top, properties.Width, properties.Height);
         NSTabView* tabView = [[NSTabView alloc] initWithFrame:frame];
         LuwowRibbonDelegate* delegate = [[LuwowRibbonDelegate alloc] init];
         delegate.cppRibbon = this;
@@ -57,7 +61,7 @@ Ribbon::Ribbon(const RibbonDescriptor& descriptor, IControl* parent) : wanted(de
     }
 }
 
-Ribbon::~Ribbon() {
+void Ribbon::destroyNative() {
     @autoreleasepool {
         if (nativeDelegate) {
             LuwowRibbonDelegate* delegate = (__bridge_transfer LuwowRibbonDelegate*)nativeDelegate;
@@ -72,25 +76,26 @@ Ribbon::~Ribbon() {
             [tabView removeFromSuperview];
         }
     }
+    tabs.clear();
 }
 
 void Ribbon::setBounds(int left, int top, int width, int height) {
     [tabViewOf(nativeView) setFrame:NSMakeRect(left, top, width, height)];
 }
 
-void Ribbon::insertTab(size_t index, IRibbonTab* tab) {
+void Ribbon::insertTab(size_t index, RibbonTab& tab) {
     index = std::min(index, tabs.size());
     selecting = true;
-    [tabViewOf(nativeView) insertTabViewItem:(__bridge NSTabViewItem*)static_cast<RibbonTab*>(tab)->getItem() atIndex:(NSInteger)index];
-    tabs.insert(tabs.begin() + (std::ptrdiff_t)index, tab);
+    [tabViewOf(nativeView) insertTabViewItem:(__bridge NSTabViewItem*)tab.getItem() atIndex:(NSInteger)index];
+    tabs.insert(tabs.begin() + (std::ptrdiff_t)index, &tab);
     // The tab selected stays selected when one goes before it. While its tabs are first put in, the one wanted isn't
     // there yet.
     if ((int)index <= wanted && wanted < (int)tabs.size() - 1) ++wanted;
     select();
 }
 
-void Ribbon::removeTab(IRibbonTab* tab) {
-    auto found = std::find(tabs.begin(), tabs.end(), tab);
+void Ribbon::removeTab(RibbonTab& tab) {
+    auto found = std::find(tabs.begin(), tabs.end(), &tab);
     if (found == tabs.end()) return;
     int index = (int)(found - tabs.begin());
     tabs.erase(found);
@@ -131,11 +136,6 @@ void Ribbon::picked() {
     changed();
 }
 
-void Ribbon::resized() {
-    std::function<void()> handler = onResized;
-    if (handler) handler();
-}
-
 void Ribbon::select() {
     if (!tabs.empty()) [tabViewOf(nativeView) selectTabViewItemAtIndex:std::clamp(wanted, 0, (int)tabs.size() - 1)];
     selecting = false;
@@ -146,8 +146,7 @@ void Ribbon::changed() {
     int selected = getSelected();
     if (selected == reported) return;
     reported = selected;
-    std::function<void()> handler = onSelectionChanged;
-    if (handler) handler();
+    selectionChanged();
 }
 
 } // namespace Luwow::Gui

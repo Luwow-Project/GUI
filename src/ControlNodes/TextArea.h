@@ -10,18 +10,24 @@ class TextArea : public Control {
 public:
     static constexpr const char* TypeName = "TextArea";
     static const std::vector<Property<TextArea>>& GetProperties();
+    // Made by the platform, as its kind of TextArea
+    static std::shared_ptr<TextArea> create();
 
-    using Control::Control;
     const char* typeName() const override { return TypeName; }
     void pushHandle(lua_State* L) override;
     const DefaultDescriptor* defaultDescriptor() const override { return &properties; }
     void readProperties(lua_State* L, int index) override;
-    void createNative(lua_State* L, Control* parent, size_t position) override;
-    void destroyNative() override { native.reset(); }
     void sync(lua_State* L) override;
 
     TextAreaDescriptor properties;
-    std::unique_ptr<ITextArea> native;
+
+protected:
+    // The platform's
+    virtual void setText(const std::string& text) = 0;
+    virtual std::string getText() const = 0;
+
+    // For the platform: the user changed the text
+    void textChanged() { syncFromNative(*this); }
 };
 
 } // namespace Luwow::Gui::ControlNode

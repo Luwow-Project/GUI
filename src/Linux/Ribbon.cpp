@@ -6,15 +6,19 @@
 
 namespace Luwow::Gui {
 
-Ribbon::Ribbon(const RibbonDescriptor& descriptor, IControl* parent) : wanted(descriptor.SelectedTab - 1) {
-    window = windowOf(parent);
+std::shared_ptr<ControlNode::Ribbon> ControlNode::Ribbon::create() {
+    return std::make_shared<Gui::Ribbon>();
+}
 
+void Ribbon::createNative(Control* parent, size_t position) {
+    (void)position;
+    wanted = properties.SelectedTab - 1;
     notebook = Gtk::manage(new Gtk::Notebook());
     notebook->set_scrollable(true);
-    if (descriptor.Width > 0 && descriptor.Height > 0) {
-        notebook->set_size_request(descriptor.Width, descriptor.Height);
+    if (properties.Width > 0 && properties.Height > 0) {
+        notebook->set_size_request(properties.Width, properties.Height);
     }
-    areaOf(parent)->put(*notebook, descriptor.Left, descriptor.Top);
+    areaOf(*parent)->put(*notebook, properties.Left, properties.Top);
     notebook->show();
 
     // The user picked a tab. GTK also switches as pages are put in and taken out, which the ribbon handles itself,
@@ -24,22 +28,22 @@ Ribbon::Ribbon(const RibbonDescriptor& descriptor, IControl* parent) : wanted(de
         wanted = notebook->get_current_page();
         changed();
     }, true);
-    resized = notebook->signal_size_allocate().connect([this](Gtk::Allocation&) {
+    resizedConnection = notebook->signal_size_allocate().connect([this](Gtk::Allocation&) {
         int width = 0;
         int height = 0;
         getPageSize(width, height);
         if (width == pageWidth && height == pageHeight) return;
         pageWidth = width;
         pageHeight = height;
-        std::function<void()> handler = onResized;
-        if (handler) handler();
+        resized();
     }, true);
 }
 
-Ribbon::~Ribbon() {
+void Ribbon::destroyNative() {
     switched.disconnect();
-    resized.disconnect();
+    resizedConnection.disconnect();
     delete notebook;
+    tabs.clear();
 }
 
 void Ribbon::setBounds(int left, int top, int width, int height) {
@@ -49,21 +53,20 @@ void Ribbon::setBounds(int left, int top, int width, int height) {
     }
 }
 
-void Ribbon::insertTab(size_t index, IRibbonTab* tab) {
+void Ribbon::insertTab(size_t index, RibbonTab& tab) {
     index = std::min(index, tabs.size());
-    auto* ribbonTab = static_cast<RibbonTab*>(tab);
-    Gtk::Layout* page = ribbonTab->getPage();
-    notebook->insert_page(*page, ribbonTab->getTitle(), (int)index);
+    Gtk::Layout* page = tab.getPage();
+    notebook->insert_page(*page, tab.properties.Title, (int)index);
     page->show();
-    tabs.insert(tabs.begin() + (std::ptrdiff_t)index, tab);
+    tabs.insert(tabs.begin() + (std::ptrdiff_t)index, &tab);
     // The tab selected stays selected when one goes before it. While its tabs are first put in, the one wanted isn't
     // there yet.
     if ((int)index <= wanted && wanted < (int)tabs.size() - 1) ++wanted;
     select();
 }
 
-void Ribbon::removeTab(IRibbonTab* tab) {
-    auto found = std::find(tabs.begin(), tabs.end(), tab);
+void Ribbon::removeTab(RibbonTab& tab) {
+    auto found = std::find(tabs.begin(), tabs.end(), &tab);
     if (found == tabs.end()) return;
     int index = (int)(found - tabs.begin());
     tabs.erase(found);
@@ -115,8 +118,7 @@ void Ribbon::changed() {
     int selected = getSelected();
     if (selected == reported) return;
     reported = selected;
-    std::function<void()> handler = onSelectionChanged;
-    if (handler) handler();
+    selectionChanged();
 }
 
 } // namespace Luwow::Gui

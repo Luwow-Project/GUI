@@ -26,7 +26,7 @@ constexpr int EmptyGroupWidth = 60;
 const std::vector<Property<Ribbon>>& Ribbon::GetProperties() {
     static const std::vector<Property<Ribbon>> properties = withDefaultProperties<Ribbon>({
         countProperty<Ribbon, &RibbonDescriptor::SelectedTab>("SelectedTab", [](Ribbon& ribbon) {
-            ribbon.native->setSelected(ribbon.properties.SelectedTab - 1);
+            ribbon.setSelected(ribbon.properties.SelectedTab - 1);
         }),
     });
     return properties;
@@ -44,22 +44,10 @@ void Ribbon::readProperties(lua_State* L, int index) {
     readDescriptor<Ribbon>(L, index, properties);
 }
 
-void Ribbon::createNative(lua_State* L, Control* parent, size_t position) {
-    (void)L;
-    (void)position;
-    native.reset(module->createRibbon(properties, nativeControl(*parent)));
-    native->onSelectionChanged = syncHandler(*this);
-    std::weak_ptr<Control> weak = shared_from_this();
-    native->onResized = [weak] {
-        std::shared_ptr<Control> ribbon = weak.lock();
-        if (ribbon && ribbon->alive) ribbon->childrenChanged();
-    };
-}
-
 // Its tab is the one selected, which putting tabs in and taking them out changes
 void Ribbon::sync(lua_State* L) {
     RibbonDescriptor before = properties;
-    properties.SelectedTab = native->getSelected() + 1;
+    properties.SelectedTab = getSelected() + 1;
     fireChanges(L, *this, before);
 }
 
@@ -72,7 +60,7 @@ void Ribbon::childrenChanged() {
 const std::vector<Property<RibbonTab>>& RibbonTab::GetProperties() {
     static const std::vector<Property<RibbonTab>> properties = {
         stringProperty<RibbonTab, &RibbonTabDescriptor::Title>("Title", [](RibbonTab& tab) {
-            tab.native->setTitle(tab.properties.Title);
+            tab.setTitle(tab.properties.Title);
         }, false),
     };
     return properties;
@@ -90,33 +78,19 @@ void RibbonTab::readProperties(lua_State* L, int index) {
     readDescriptor<RibbonTab>(L, index, properties);
 }
 
-void RibbonTab::createNative(lua_State* L, Control* parent, size_t position) {
-    (void)L;
-    auto& ribbon = static_cast<Ribbon&>(*parent);
-    native.reset(module->createRibbonTab(properties, ribbon.native.get()));
-    ribbon.native->insertTab(position, native.get());
-}
-
-void RibbonTab::destroyNative() {
-    IRibbonTab* tab = native.get();
-    native.reset();
-    auto* ribbon = dynamic_cast<Ribbon*>(parent);
-    if (tab && ribbon && ribbon->native) ribbon->native->removeTab(tab);
-}
-
 void RibbonTab::layout() {
     auto* ribbon = dynamic_cast<Ribbon*>(parent);
-    if (!native || !ribbon || !ribbon->native) return;
+    if (!created || !ribbon || !ribbon->created) return;
     int pageWidth = 0;
     int pageHeight = 0;
-    ribbon->native->getPageSize(pageWidth, pageHeight);
+    ribbon->getPageSize(pageWidth, pageHeight);
     int left = Gap;
     for (const std::shared_ptr<Control>& child : children) {
         auto& group = static_cast<RibbonGroup&>(*child);
-        if (!group.native) continue;
+        if (!group.created) continue;
         int height = std::max(0, pageHeight - Gap * 2);
         int width = group.arrange(height);
-        group.native->setBounds(left, Gap, width, height);
+        group.setBounds(left, Gap, width, height);
         left += width + Gap;
     }
 }
@@ -142,19 +116,12 @@ Property<RibbonGroup> rowsProperty() {
     };
 }
 
-template <typename... Held>
-void place(Control& child, int left, int top, int width, int height) {
-    ([&] {
-        if (auto* control = dynamic_cast<Held*>(&child)) control->native->setBounds(left, top, width, height);
-    }(), ...);
-}
-
 } // namespace
 
 const std::vector<Property<RibbonGroup>>& RibbonGroup::GetProperties() {
     static const std::vector<Property<RibbonGroup>> properties = {
         stringProperty<RibbonGroup, &RibbonGroupDescriptor::Title>("Title", [](RibbonGroup& group) {
-            group.native->setTitle(group.properties.Title);
+            group.setTitle(group.properties.Title);
         }, false),
         rowsProperty(),
     };
@@ -178,22 +145,13 @@ void RibbonGroup::readProperties(lua_State* L, int index) {
     readDescriptor<RibbonGroup>(L, index, properties);
 }
 
-// A native panel, its frame and title the group's
-void RibbonGroup::createNative(lua_State* L, Control* parent, size_t position) {
-    (void)L;
-    (void)position;
-    PanelDescriptor panel;
-    panel.Title = properties.Title;
-    native.reset(module->createPanel(panel, nativeControl(*parent)));
-}
-
 void RibbonGroup::childrenChanged() {
     if (auto* tab = dynamic_cast<RibbonTab*>(parent)) tab->layout();
 }
 
 int RibbonGroup::arrange(int height) {
     int inset[4] = {};
-    native->getContentInset(inset[0], inset[1], inset[2], inset[3]);
+    getContentInset(inset[0], inset[1], inset[2], inset[3]);
     int top = inset[1] + Gap;
     int bottom = height - inset[3] - Gap;
     int left = inset[0] + Gap;
@@ -213,7 +171,7 @@ int RibbonGroup::arrange(int height) {
             inColumn = 0;
             y = top;
         }
-        place<Button, TextLabel, TextBox, Dropdown, Checkbox, ProgressBar>(*child, left, y, controlWidth, controlHeight);
+        child->setBounds(left, y, controlWidth, controlHeight);
         y += controlHeight + Gap;
         columnWidth = std::max(columnWidth, controlWidth);
         ++inColumn;

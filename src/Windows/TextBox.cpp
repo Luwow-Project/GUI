@@ -7,9 +7,11 @@
 
 namespace Luwow::Gui {
 
-namespace {
+std::shared_ptr<ControlNode::TextBox> ControlNode::TextBox::create() {
+    return std::make_shared<Gui::TextBox>();
+}
 
-LRESULT CALLBACK EnterProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam, UINT_PTR id, DWORD_PTR data) {
+LRESULT CALLBACK TextBox::EnterProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam, UINT_PTR id, DWORD_PTR data) {
     (void)id;
     if (message == WM_CHAR && wParam == VK_RETURN) return 0;
     if (message == WM_KEYDOWN && wParam == VK_RETURN) {
@@ -19,23 +21,28 @@ LRESULT CALLBACK EnterProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam
     return DefSubclassProc(hWnd, message, wParam, lParam);
 }
 
-} // namespace
+void TextBox::notified(Control& control, UINT code) {
+    auto& textBox = static_cast<TextBox&>(control);
+    if (code == EN_CHANGE) textBox.textChanged();
+    else if (code == EN_KILLFOCUS) textBox.committed(false);
+}
 
-TextBox::TextBox(const TextBoxDescriptor& descriptor, IControl* parent) {
-    window = windowOf(parent);
+void TextBox::createNative(Control* parent, size_t position) {
+    (void)position;
+    window = windowOf(*parent);
 
-    id = window->registerControl(this);
+    id = window->registerControl(*this, notified);
 
-    HWND hParent = hostOf(parent);
+    HWND hParent = hostOf(*parent);
     hEdit = CreateWindowExA(
         WS_EX_CLIENTEDGE,
         "EDIT",
-        descriptor.Text.c_str(),
+        properties.Text.c_str(),
         WS_TABSTOP | WS_VISIBLE | WS_CHILD | WS_CLIPSIBLINGS | ES_AUTOHSCROLL | ES_LEFT,
-        descriptor.Left,
-        descriptor.Top,
-        descriptor.Width,
-        descriptor.Height,
+        properties.Left,
+        properties.Top,
+        properties.Width,
+        properties.Height,
         hParent,
         (HMENU)(UINT_PTR)id,
         (HINSTANCE)GetWindowLongPtr(hParent, GWLP_HINSTANCE),
@@ -48,7 +55,7 @@ TextBox::TextBox(const TextBoxDescriptor& descriptor, IControl* parent) {
     SetWindowSubclass(hEdit, EnterProc, 0, (DWORD_PTR)this);
 }
 
-TextBox::~TextBox() {
+void TextBox::destroyNative() {
     window->unregisterControl(id);
     if (!window->isOpen()) return;
     RemoveWindowSubclass(hEdit, EnterProc, 0);

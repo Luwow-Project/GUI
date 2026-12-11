@@ -1,24 +1,25 @@
 #include "TextLabel.h"
 #include "Window.h"
 
-#include <stdexcept>
-
 namespace Luwow::Gui {
 
-TextLabel::TextLabel(const TextLabelDescriptor& descriptor, IControl* parent) {
-    window = windowOf(parent);
+std::shared_ptr<ControlNode::TextLabel> ControlNode::TextLabel::create() {
+    return std::make_shared<Gui::TextLabel>();
+}
 
-    label = Gtk::manage(new Gtk::Label(descriptor.Text));
+void TextLabel::createNative(Control* parent, size_t position) {
+    (void)position;
+    label = Gtk::manage(new Gtk::Label(properties.Text));
     label->set_xalign(0.0f);
     label->set_yalign(0.0f);
-    if (descriptor.Width > 0 && descriptor.Height > 0) {
-        label->set_size_request(descriptor.Width, descriptor.Height);
+    if (properties.Width > 0 && properties.Height > 0) {
+        label->set_size_request(properties.Width, properties.Height);
     }
-    areaOf(parent)->put(*label, descriptor.Left, descriptor.Top);
+    areaOf(*parent)->put(*label, properties.Left, properties.Top);
     label->show();
 }
 
-TextLabel::~TextLabel() {
+void TextLabel::destroyNative() {
     delete label;
 }
 

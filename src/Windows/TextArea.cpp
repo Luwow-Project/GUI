@@ -6,21 +6,30 @@
 
 namespace Luwow::Gui {
 
-TextArea::TextArea(const TextAreaDescriptor& descriptor, IControl* parent) {
-    window = windowOf(parent);
+std::shared_ptr<ControlNode::TextArea> ControlNode::TextArea::create() {
+    return std::make_shared<Gui::TextArea>();
+}
 
-    id = window->registerControl(this);
+void TextArea::notified(Control& control, UINT code) {
+    if (code == EN_CHANGE) static_cast<TextArea&>(control).textChanged();
+}
 
-    HWND hParent = hostOf(parent);
+void TextArea::createNative(Control* parent, size_t position) {
+    (void)position;
+    window = windowOf(*parent);
+
+    id = window->registerControl(*this, notified);
+
+    HWND hParent = hostOf(*parent);
     hEdit = CreateWindowExA(
         WS_EX_CLIENTEDGE,
         "EDIT",
-        descriptor.Text.c_str(),
+        properties.Text.c_str(),
         WS_TABSTOP | WS_VISIBLE | WS_CHILD | WS_CLIPSIBLINGS | WS_VSCROLL | ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN | ES_LEFT,
-        descriptor.Left,
-        descriptor.Top,
-        descriptor.Width,
-        descriptor.Height,
+        properties.Left,
+        properties.Top,
+        properties.Width,
+        properties.Height,
         hParent,
         (HMENU)(UINT_PTR)id,
         (HINSTANCE)GetWindowLongPtr(hParent, GWLP_HINSTANCE),
@@ -32,7 +41,7 @@ TextArea::TextArea(const TextAreaDescriptor& descriptor, IControl* parent) {
     }
 }
 
-TextArea::~TextArea() {
+void TextArea::destroyNative() {
     window->unregisterControl(id);
     if (window->isOpen()) DestroyWindow(hEdit);
 }

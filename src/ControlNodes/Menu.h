@@ -10,18 +10,20 @@ class Menu : public Control {
 public:
     static constexpr const char* TypeName = "Menu";
     static const std::vector<Property<Menu>>& GetProperties();
+    // Made by the platform, as its kind of Menu
+    static std::shared_ptr<Menu> create();
 
-    using Control::Control;
     const char* typeName() const override { return TypeName; }
     void pushHandle(lua_State* L) override;
     bool takesChildren() const override { return true; }
     bool acceptsChild(const Control& child) const override;
     void readProperties(lua_State* L, int index) override;
-    void createNative(lua_State* L, Control* parent, size_t position) override;
-    void destroyNative() override { native.reset(); }
 
     MenuDescriptor properties;
-    std::unique_ptr<IMenu> native;
+
+protected:
+    // The platform's
+    virtual void setTitle(const std::string& title) = 0;
 };
 
 } // namespace Luwow::Gui::ControlNode

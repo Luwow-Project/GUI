@@ -1,24 +1,21 @@
 #pragma once
 
-#include "IGuiModule.h"
+#include "ControlNodes/ProgressBar.h"
 
 namespace Luwow::Gui {
 
-class Window;
-
 // macOS's bar progress indicator, animated while it's indeterminate
-class ProgressBar : public IProgressBar {
+class ProgressBar final : public ControlNode::ProgressBar {
 public:
-    ProgressBar(const ProgressBarDescriptor& descriptor, IControl* parent);
-    ~ProgressBar() override;
+    void createNative(Control* parent, size_t position) override;
+    void destroyNative() override;
     void* getNativeHandle() const override { return nativeView; }
-
-    void setValue(double value) override;
-    void setIndeterminate(bool indeterminate) override;
     void setBounds(int left, int top, int width, int height) override;
 
 private:
-    Window* window = nullptr;
+    void setValue(double value) override;
+    void setIndeterminate(bool indeterminate) override;
+
     void* nativeView = nullptr;
 };
 

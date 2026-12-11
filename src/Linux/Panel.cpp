@@ -1,67 +1,43 @@
 #include "Panel.h"
 #include "Window.h"
 #include "SplitView.h"
-#include "Ribbon.h"
-#include "RibbonTab.h"
 
 #include <algorithm>
-#include <stdexcept>
 
 namespace Luwow::Gui {
 
-Window* windowOf(IControl* parent) {
-    if (auto* window = dynamic_cast<Window*>(parent)) return window;
-    if (auto* panel = dynamic_cast<Panel*>(parent)) return panel->getWindow();
-    if (auto* split = dynamic_cast<SplitView*>(parent)) return split->getWindow();
-    if (auto* ribbon = dynamic_cast<Ribbon*>(parent)) return ribbon->getWindow();
-    if (auto* tab = dynamic_cast<RibbonTab*>(parent)) return tab->getWindow();
-    throw std::runtime_error("A control's parent must be a Window, a Panel, a SplitView, a Ribbon or a ribbon tab");
-}
-
-Gtk::Layout* areaOf(IControl* parent) {
-    if (auto* panel = dynamic_cast<Panel*>(parent)) return panel->getArea();
-    if (auto* tab = dynamic_cast<RibbonTab*>(parent)) return tab->getPage();
-    return windowOf(parent)->getArea();
-}
-
-void moveWidget(Gtk::Widget& widget, int left, int top) {
-    if (auto* layout = dynamic_cast<Gtk::Layout*>(widget.get_parent())) layout->move(widget, left, top);
-}
+// PanelFrame
 
 // The frame is the area's first child, so the controls put in after it are drawn over it. A split view's pane is put
 // in by the split view, and its frame follows the size the split view gives it.
-Panel::Panel(const PanelDescriptor& descriptor, IControl* parent) {
-    window = windowOf(parent);
-    inSplit = dynamic_cast<SplitView*>(parent) != nullptr;
-
+void PanelFrame::create(Control& parent, const std::string& title, int left, int top, int width, int height) {
     area = Gtk::manage(new Gtk::Layout());
     frame = Gtk::manage(new Gtk::Frame());
-    setTitle(descriptor.Title);
+    setTitle(title);
     area->put(*frame, 0, 0);
     if (inSplit) {
         resized = area->signal_size_allocate().connect([this](Gtk::Allocation& allocation) {
             frame->set_size_request(allocation.get_width(), allocation.get_height());
         });
     } else {
-        setBounds(descriptor.Left, descriptor.Top, descriptor.Width, descriptor.Height);
-        areaOf(parent)->put(*area, descriptor.Left, descriptor.Top);
+        setBounds(left, top, width, height);
+        areaOf(parent)->put(*area, left, top);
     }
     frame->show();
     area->show();
 }
 
-Panel::~Panel() {
+void PanelFrame::destroy() {
     resized.disconnect();
     delete area;
 }
 
-void Panel::setTitle(const std::string& title) {
-    this->title = title;
+void PanelFrame::setTitle(const std::string& title) {
     if (title.empty()) frame->unset_label();
     else frame->set_label(title);
 }
 
-void Panel::getContentInset(int& left, int& top, int& right, int& bottom) const {
+void PanelFrame::getContentInset(int& left, int& top, int& right, int& bottom) const {
     GtkWidget* widget = GTK_WIDGET(frame->gobj());
     GtkStyleContext* frameStyle = gtk_widget_get_style_context(widget);
     GtkWidgetPath* path = gtk_widget_path_copy(gtk_widget_get_path(widget));
@@ -87,8 +63,8 @@ void Panel::getContentInset(int& left, int& top, int& right, int& bottom) const 
         (i < 2 ? frameTop : top) += sides[i].top;
     }
 
-    GtkWidget* label = gtk_frame_get_label_widget(GTK_FRAME(widget));
-    if (label && !title.empty()) {
+    // Its label is gone while its title is empty
+    if (GtkWidget* label = gtk_frame_get_label_widget(GTK_FRAME(widget))) {
         GtkRequisition size = {};
         gtk_widget_get_preferred_size(label, &size, nullptr);
         top = std::max(size.height, size.height / 2 + top);
@@ -96,13 +72,34 @@ void Panel::getContentInset(int& left, int& top, int& right, int& bottom) const 
     top += frameTop;
 }
 
-void Panel::setBounds(int left, int top, int width, int height) {
+void PanelFrame::setBounds(int left, int top, int width, int height) {
     if (inSplit) return;
     moveWidget(*area, left, top);
     if (width > 0 && height > 0) {
         area->set_size_request(width, height);
         frame->set_size_request(width, height);
     }
+}
+
+// Panel
+
+std::shared_ptr<ControlNode::Panel> ControlNode::Panel::create() {
+    return std::make_shared<Gui::Panel>();
+}
+
+// A split view's panel is one of its panes
+void Panel::createNative(Control* parent, size_t position) {
+    auto* split = dynamic_cast<SplitView*>(parent);
+    frame.inSplit = split != nullptr;
+    frame.create(*parent, properties.Title, properties.Left, properties.Top, properties.Width, properties.Height);
+    if (split) split->insertPane(position, *frame.getArea());
+}
+
+void Panel::destroyNative() {
+    Gtk::Widget* pane = frame.getArea();
+    frame.destroy();
+    auto* split = dynamic_cast<SplitView*>(parent);
+    if (split && split->created) split->removePane(pane);
 }
 
 } // namespace Luwow::Gui

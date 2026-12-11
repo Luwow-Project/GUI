@@ -1,29 +1,25 @@
 #pragma once
 
-#include "IGuiModule.h"
+#include "ControlNodes/TextBox.h"
 
 #include <gtkmm/entry.h>
 #include <sigc++/connection.h>
 
 namespace Luwow::Gui {
 
-class Window;
-
-class TextBox : public ITextBox {
+class TextBox final : public ControlNode::TextBox {
 public:
-    TextBox(const TextBoxDescriptor& descriptor, IControl* parent);
-    ~TextBox() override;
+    void createNative(Control* parent, size_t position) override;
+    void destroyNative() override;
     void* getNativeHandle() const override { return entry->gobj(); }
-
-    void setText(const std::string& text) override;
-    std::string getText() const override;
     void setBounds(int left, int top, int width, int height) override;
 
 private:
-    Window* window = nullptr;
+    void setText(const std::string& text) override;
+    std::string getText() const override;
+
     Gtk::Entry* entry = nullptr;
     sigc::connection changed;
-    sigc::connection scrolled;
     sigc::connection activated;
     sigc::connection focusLeft;
     bool updating = false;

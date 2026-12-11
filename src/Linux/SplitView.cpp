@@ -1,31 +1,31 @@
 #include "SplitView.h"
-#include "Panel.h"
 #include "Window.h"
 
 #include <algorithm>
 
 namespace Luwow::Gui {
 
-SplitView::SplitView(const SplitViewDescriptor& descriptor, IControl* parent)
-    : minimumFirst(std::max(0, descriptor.MinimumFirst)), minimumSecond(std::max(0, descriptor.MinimumSecond)) {
-    window = windowOf(parent);
-
-    paned = Gtk::manage(new Gtk::Paned(descriptor.Vertical ? Gtk::ORIENTATION_VERTICAL : Gtk::ORIENTATION_HORIZONTAL));
-    if (descriptor.DividerPosition > 0) paned->set_position(descriptor.DividerPosition);
-    if (descriptor.Width > 0 && descriptor.Height > 0) {
-        paned->set_size_request(descriptor.Width, descriptor.Height);
-    }
-    areaOf(parent)->put(*paned, descriptor.Left, descriptor.Top);
-    paned->show();
-
-    moved = paned->property_position().signal_changed().connect([this] {
-        if (onPositionChanged) onPositionChanged();
-    });
+std::shared_ptr<ControlNode::SplitView> ControlNode::SplitView::create() {
+    return std::make_shared<Gui::SplitView>();
 }
 
-SplitView::~SplitView() {
+void SplitView::createNative(Control* parent, size_t position) {
+    (void)position;
+    paned = Gtk::manage(new Gtk::Paned(properties.Vertical ? Gtk::ORIENTATION_VERTICAL : Gtk::ORIENTATION_HORIZONTAL));
+    if (properties.DividerPosition > 0) paned->set_position(properties.DividerPosition);
+    if (properties.Width > 0 && properties.Height > 0) {
+        paned->set_size_request(properties.Width, properties.Height);
+    }
+    areaOf(*parent)->put(*paned, properties.Left, properties.Top);
+    paned->show();
+
+    moved = paned->property_position().signal_changed().connect([this] { positionChanged(); });
+}
+
+void SplitView::destroyNative() {
     moved.disconnect();
     delete paned;
+    panes.clear();
 }
 
 void SplitView::setVertical(bool vertical) {
@@ -34,8 +34,8 @@ void SplitView::setVertical(bool vertical) {
 }
 
 void SplitView::setMinimums(int first, int second) {
-    minimumFirst = std::max(0, first);
-    minimumSecond = std::max(0, second);
+    (void)first;
+    (void)second;
     requestMinimums();
     if (paned->property_position_set()) setPosition(paned->get_position());
 }
@@ -44,21 +44,20 @@ void SplitView::setMinimums(int first, int second) {
 void SplitView::requestMinimums() {
     bool vertical = paned->get_orientation() == Gtk::ORIENTATION_VERTICAL;
     for (size_t i = 0; i < panes.size() && i < 2; ++i) {
-        int minimum = i == 0 ? minimumFirst : minimumSecond;
-        Gtk::Widget* area = static_cast<Panel*>(panes[i])->getArea();
-        if (vertical) area->set_size_request(-1, minimum);
-        else area->set_size_request(minimum, -1);
+        int minimum = std::max(0, i == 0 ? properties.MinimumFirst : properties.MinimumSecond);
+        if (vertical) panes[i]->set_size_request(-1, minimum);
+        else panes[i]->set_size_request(minimum, -1);
     }
 }
 
-// 0 gives GTK the position back to choose. GTK keeps it within the panels' minimums only as it lays the paned out, so
+// 0 gives GTK the position back to choose. GTK keeps it within the panes' minimums only as it lays the paned out, so
 // it's kept within them here at once, as on the other platforms.
 void SplitView::setPosition(int position) {
     if (position > 0) paned->set_position(clamped(position));
     else paned->property_position_set() = false;
 }
 
-// Within the panels' minimums along the paned, its allocated length once it's laid out and its Size before, once
+// Within the panes' minimums along the paned, its allocated length once it's laid out and its Size before, once
 // it has either
 int SplitView::clamped(int position) const {
     bool vertical = paned->get_orientation() == Gtk::ORIENTATION_VERTICAL;
@@ -75,8 +74,8 @@ int SplitView::clamped(int position) const {
     int handle = 0;
     gtk_widget_style_get(GTK_WIDGET(paned->gobj()), "handle-size", &handle, nullptr);
     int available = std::max(0, length - handle);
-    int lowest = std::min(minimumFirst, available);
-    int highest = std::max(lowest, available - minimumSecond);
+    int lowest = std::min(std::max(0, properties.MinimumFirst), available);
+    int highest = std::max(lowest, available - std::max(0, properties.MinimumSecond));
     return std::clamp(position, lowest, highest);
 }
 
@@ -91,13 +90,13 @@ void SplitView::setBounds(int left, int top, int width, int height) {
     }
 }
 
-void SplitView::insertPane(size_t index, IPanel* pane) {
-    panes.insert(panes.begin() + (std::ptrdiff_t)std::min(index, panes.size()), pane);
+void SplitView::insertPane(size_t index, Gtk::Widget& pane) {
+    panes.insert(panes.begin() + (std::ptrdiff_t)std::min(index, panes.size()), &pane);
     arrange();
 }
 
 // Its widget is already out of the paned
-void SplitView::removePane(IPanel* pane) {
+void SplitView::removePane(Gtk::Widget* pane) {
     panes.erase(std::remove(panes.begin(), panes.end(), pane), panes.end());
     arrange();
 }
@@ -105,19 +104,17 @@ void SplitView::removePane(IPanel* pane) {
 // The first keeps its size as the paned is resized and the second takes the rest. Neither shrinks below its size
 // request, its minimum. They're held while they're taken out, which would otherwise destroy them.
 void SplitView::arrange() {
-    std::vector<Gtk::Widget*> areas;
     std::vector<Gtk::Widget*> held;
-    for (IPanel* pane : panes) areas.push_back(static_cast<Panel*>(pane)->getArea());
-    for (Gtk::Widget* area : areas) {
-        if (area->get_parent() != paned) continue;
-        area->reference();
-        held.push_back(area);
-        paned->remove(*area);
+    for (Gtk::Widget* pane : panes) {
+        if (pane->get_parent() != paned) continue;
+        pane->reference();
+        held.push_back(pane);
+        paned->remove(*pane);
     }
-    if (areas.size() > 0) paned->pack1(*areas[0], false, false);
-    if (areas.size() > 1) paned->pack2(*areas[1], true, false);
+    if (panes.size() > 0) paned->pack1(*panes[0], false, false);
+    if (panes.size() > 1) paned->pack2(*panes[1], true, false);
     requestMinimums();
-    for (Gtk::Widget* area : held) area->unreference();
+    for (Gtk::Widget* pane : held) pane->unreference();
 }
 
 } // namespace Luwow::Gui

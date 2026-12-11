@@ -1,23 +1,23 @@
 #pragma once
 
-#include "IGuiModule.h"
+#include "ControlNodes/MenuItem.h"
 
 #include <gtkmm/menuitem.h>
 #include <sigc++/connection.h>
 
 namespace Luwow::Gui {
 
-class MenuItem : public IMenuItem {
+class MenuItem final : public ControlNode::MenuItem {
 public:
-    MenuItem(const MenuItemDescriptor& descriptor, IWindow* parent);
-    ~MenuItem() override;
+    void createNative(Control* parent, size_t position) override;
+    void destroyNative() override;
     void* getNativeHandle() const override { return item->gobj(); }
-
-    void setTitle(const std::string& title) override;
 
     Gtk::MenuItem* getWidget() const { return item; }
 
 private:
+    void setTitle(const std::string& title) override;
+
     Gtk::MenuItem* item = nullptr;
     sigc::connection activate;
 };

@@ -1,20 +1,22 @@
 #pragma once
 
-#include "IGuiModule.h"
+#include "ControlNodes/MenuItem.h"
 
 namespace Luwow::Gui {
 
-class MenuItem : public IMenuItem {
+class MenuItem final : public ControlNode::MenuItem {
 public:
-    MenuItem(const MenuItemDescriptor& descriptor, IWindow* parent);
-    ~MenuItem() override;
+    void createNative(Control* parent, size_t position) override;
+    void destroyNative() override;
     void* getNativeHandle() const override { return nativeMenuItem; }
 
-    void setTitle(const std::string& title) override;
-
     void* getNativeMenuItem() const { return nativeMenuItem; }
+    // From its target, as the user picks it
+    using ControlNode::MenuItem::selected;
 
 private:
+    void setTitle(const std::string& title) override;
+
     void* nativeMenuItem = nullptr;
     void* nativeTarget = nullptr;
 };

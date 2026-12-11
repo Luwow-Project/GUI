@@ -16,8 +16,14 @@ const char* const RibbonClass = "LuwowRibbon";
 
 } // namespace
 
-Ribbon::Ribbon(const RibbonDescriptor& descriptor, IControl* parent) : wanted(descriptor.SelectedTab - 1) {
-    window = windowOf(parent);
+std::shared_ptr<ControlNode::Ribbon> ControlNode::Ribbon::create() {
+    return std::make_shared<Gui::Ribbon>();
+}
+
+void Ribbon::createNative(Control* parent, size_t position) {
+    (void)position;
+    window = windowOf(*parent);
+    wanted = properties.SelectedTab - 1;
 
     static bool registered = [] {
         INITCOMMONCONTROLSEX controls = { sizeof(INITCOMMONCONTROLSEX), ICC_TAB_CLASSES };
@@ -39,11 +45,11 @@ Ribbon::Ribbon(const RibbonDescriptor& descriptor, IControl* parent) : wanted(de
         RibbonClass,
         "",
         WS_VISIBLE | WS_CHILD | WS_CLIPSIBLINGS | WS_CLIPCHILDREN,
-        descriptor.Left,
-        descriptor.Top,
-        descriptor.Width,
-        descriptor.Height,
-        hostOf(parent),
+        properties.Left,
+        properties.Top,
+        properties.Width,
+        properties.Height,
+        hostOf(*parent),
         NULL,
         GetModuleHandle(NULL),
         NULL
@@ -74,7 +80,7 @@ Ribbon::Ribbon(const RibbonDescriptor& descriptor, IControl* parent) : wanted(de
     SetWindowLongPtr(hRibbon, GWLP_USERDATA, (LONG_PTR)this);
 }
 
-Ribbon::~Ribbon() {
+void Ribbon::destroyNative() {
     if (!window->isOpen()) return;
     SetWindowLongPtr(hRibbon, GWLP_USERDATA, 0);
     DestroyWindow(hRibbon);
@@ -85,22 +91,21 @@ void Ribbon::setBounds(int left, int top, int width, int height) {
 }
 
 // Its page goes over the tab control
-void Ribbon::insertTab(size_t index, IRibbonTab* tab) {
+void Ribbon::insertTab(size_t index, RibbonTab& tab) {
     index = std::min(index, tabs.size());
-    HWND hPage = (HWND)tab->getNativeHandle();
-    const std::string& title = static_cast<RibbonTab*>(tab)->getTitle();
+    HWND hPage = (HWND)tab.getNativeHandle();
     TCITEMA item = {};
     item.mask = TCIF_TEXT;
-    item.pszText = const_cast<char*>(title.c_str());
+    item.pszText = const_cast<char*>(tab.properties.Title.c_str());
     SendMessageA(hTabs, TCM_INSERTITEMA, index, (LPARAM)&item);
-    tabs.insert(tabs.begin() + (std::ptrdiff_t)index, { tab, hPage });
+    tabs.insert(tabs.begin() + (std::ptrdiff_t)index, &tab);
     SetWindowPos(hPage, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     if ((int)index <= wanted && wanted < (int)tabs.size() - 1) ++wanted; // The tab selected stays selected when one goes before it.
     select();
 }
 
-void Ribbon::removeTab(IRibbonTab* tab) {
-    auto found = std::find_if(tabs.begin(), tabs.end(), [tab](const auto& entry) { return entry.first == tab; });
+void Ribbon::removeTab(RibbonTab& tab) {
+    auto found = std::find(tabs.begin(), tabs.end(), &tab);
     if (found == tabs.end()) return;
     int index = (int)(found - tabs.begin());
     tabs.erase(found);
@@ -131,12 +136,12 @@ void Ribbon::getPageSize(int& width, int& height) const {
     height = std::max(0, (int)(area.bottom - area.top));
 }
 
-void Ribbon::retitle(IRibbonTab* tab, const std::string& title) {
-    auto found = std::find_if(tabs.begin(), tabs.end(), [tab](const auto& entry) { return entry.first == tab; });
+void Ribbon::retitle(RibbonTab& tab) {
+    auto found = std::find(tabs.begin(), tabs.end(), &tab);
     if (found == tabs.end() || !window->isOpen()) return;
     TCITEMA item = {};
     item.mask = TCIF_TEXT;
-    item.pszText = const_cast<char*>(title.c_str());
+    item.pszText = const_cast<char*>(tab.properties.Title.c_str());
     SendMessageA(hTabs, TCM_SETITEMA, found - tabs.begin(), (LPARAM)&item);
     layout();
 }
@@ -163,7 +168,7 @@ void Ribbon::layout() {
     RECT area = pageArea();
     int selected = getSelected();
     for (size_t i = 0; i < tabs.size(); ++i) {
-        HWND hPage = tabs[i].second;
+        HWND hPage = (HWND)tabs[i]->getNativeHandle();
         MoveWindow(hPage, area.left, area.top, std::max(0, (int)(area.right - area.left)), std::max(0, (int)(area.bottom - area.top)), TRUE);
         ShowWindow(hPage, (int)i == selected ? SW_SHOWNA : SW_HIDE);
     }
@@ -173,8 +178,7 @@ void Ribbon::changed() {
     int selected = getSelected();
     if (selected == reported) return;
     reported = selected;
-    std::function<void()> handler = onSelectionChanged;
-    if (handler) handler();
+    selectionChanged();
 }
 
 LRESULT CALLBACK Ribbon::Proc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) {
@@ -183,8 +187,7 @@ LRESULT CALLBACK Ribbon::Proc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lPa
     switch (message) {
         case WM_SIZE: {
             ribbon->layout();
-            std::function<void()> handler = ribbon->onResized;
-            if (handler) handler();
+            ribbon->resized();
             return 0;
         }
         // The user picked a tab

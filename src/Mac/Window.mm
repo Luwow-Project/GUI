@@ -45,17 +45,28 @@
 
 namespace Luwow::Gui {
 
-Window::Window(const WindowDescriptor& descriptor) {
+std::shared_ptr<ControlNode::Window> ControlNode::Window::create() {
+    return std::make_shared<Gui::Window>();
+}
+
+void* contentViewOf(Control& parent) {
+    if (auto* window = dynamic_cast<Window*>(&parent)) return window->getNativeContentView();
+    return parent.getNativeHandle();
+}
+
+void Window::createNative(Control* parent, size_t position) {
+    (void)parent;
+    (void)position;
     @autoreleasepool {
         NSScreen* screen = [NSScreen mainScreen];
         NSRect screenFrame = [screen frame];
-        CGFloat y = NSHeight(screenFrame) - descriptor.Top - descriptor.Height;
-        NSRect frame = NSMakeRect(descriptor.Left, y, descriptor.Width, descriptor.Height);
+        CGFloat y = NSHeight(screenFrame) - properties.Top - properties.Height;
+        NSRect frame = NSMakeRect(properties.Left, y, properties.Width, properties.Height);
 
         NSWindowStyleMask style = NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable
             | NSWindowStyleMaskResizable;
         NSWindow* window = [[NSWindow alloc] initWithContentRect:frame styleMask:style backing:NSBackingStoreBuffered defer:NO];
-        [window setTitle:[NSString stringWithUTF8String:descriptor.Title.c_str()]];
+        [window setTitle:[NSString stringWithUTF8String:properties.Title.c_str()]];
         [window setReleasedWhenClosed:NO];
 
         NSRect contentBounds = [[window contentView] bounds];
@@ -69,9 +80,10 @@ Window::Window(const WindowDescriptor& descriptor) {
         nativeWindow = (__bridge_retained void*)window;
         nativeDelegate = (__bridge_retained void*)delegate;
     }
+    opened();
 }
 
-Window::~Window() {
+void Window::destroyNative() {
     @autoreleasepool {
         if (nativeDelegate) {
             ((__bridge LuwowWindowDelegate*)nativeDelegate).owner = nullptr;
@@ -114,7 +126,7 @@ void Window::willClose() {
     if (shown) {
         shown = false;
         windowClosed();
-        if (onClose) onClose();
+        closed();
     }
 }
 
