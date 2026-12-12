@@ -27,8 +27,9 @@ public:
     virtual ~IGuiModule() = default;
     virtual Luwow::Engine::ILuauHost* getHost() const = 0;
     virtual bool isMainThread() const = 0;
-    // Runs work on the main thread and waits for it, releasing the state lock meanwhile.
-    virtual bool runOnMainThread(const std::function<void()>& work) = 0;
+    // Runs work on the main thread and waits for it, releasing the state lock meanwhile, or with later runs it once
+    // what runs there now is over, without waiting.
+    virtual bool runOnMainThread(const std::function<void()>& work, bool later = false) = 0;
 };
 
 } // namespace Luwow::Gui
