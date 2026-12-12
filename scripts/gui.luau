@@ -41,6 +41,7 @@ export type WindowDescriptor = {
 	read Size: Vector?,
 	read Position: Vector?,
 	read Children: Children<ButtonDescriptor | TextLabelDescriptor | TextBoxDescriptor | TextAreaDescriptor | DropdownDescriptor | CheckboxDescriptor | ListViewDescriptor | PanelDescriptor | SplitViewDescriptor | ProgressBarDescriptor | RibbonDescriptor | MenuBarDescriptor>?,
+	read OnClose: (() -> ())?
 }
 
 export type ButtonDescriptor = {
@@ -337,6 +338,8 @@ export type Window = Control & {
 	-- The size of the area its controls are placed in, inside its frame and below its menu bar. It changes with the
 	-- window's size, firing its Changed signal.
 	read AbsoluteSize: Vector,
+	-- Fired when the window closes, by close or the user, once it's been shown.
+	read OnClose: Signal<>,
 
 	--[=[
 		Adds a Button, text control, Dropdown, Checkbox, ListView, Panel, SplitView, ProgressBar, Ribbon or MenuBar: a descriptor made
@@ -367,7 +370,7 @@ export type Window = Control & {
 	show: (self: Window) -> (),
 
 	--[=[
-		Closes the window. Its controls stay, but nothing can be added to it.
+		Closes the window, firing OnClose if it's been shown.
 	]=]
 	close: (self: Window) -> (),
 }
