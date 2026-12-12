@@ -2,12 +2,15 @@
 #include "Panel.h"
 #include "MenuBar.h"
 #include "Handle.h"
+#include "ILuauHost.h"
+
+#include <algorithm>
 
 namespace Luwow::Gui {
 
 namespace {
 
-// The windows made, kept for the program's life. Never destroyed: at exit the platform may already be gone.
+// The windows open, kept while they are, shown or not. Never destroyed, since at exit the platform may already be gone.
 std::vector<std::shared_ptr<Control>>& windows() {
     static auto* list = new std::vector<std::shared_ptr<Control>>();
     return *list;
@@ -85,6 +88,19 @@ int Window::closeMethod(lua_State* L, Window& window) {
 void Window::opened() {
     windows().push_back(shared_from_this());
     readBounds();
+}
+
+void Window::closed(bool shown) {
+    if (shown) fireFromNative(*this, "OnClose");
+    std::shared_ptr<Control> held = shared_from_this();
+    controlModule()->runOnMainThread([held] {
+        Luwow::Engine::ILuauHost* host = controlHost();
+        if (!host) return;
+        Luwow::Engine::StateLock lock(host);
+        if (held->alive) releaseClosedWindow(host->getMainState(), *held);
+        std::vector<std::shared_ptr<Control>>& open = windows();
+        open.erase(std::remove(open.begin(), open.end(), held), open.end());
+    }, true);
 }
 
 void Window::boundsChanged() {

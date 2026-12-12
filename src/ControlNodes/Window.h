@@ -55,8 +55,8 @@ public:
     void opened();
     // The user or the platform moved or resized it
     void boundsChanged();
-    // It closed, by close() or the user
-    void closed() { fireFromNative(*this, "OnClose"); }
+    // It closed, by close() or by the user.
+    void closed(bool shown);
 
 private:
     // window:show() and window:close()

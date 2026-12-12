@@ -19,14 +19,16 @@
 namespace Luwow::Gui {
 namespace {
 
-// The window is closing, by close() or the user
+// The window is closing, by close() or the user.
 void willClose(Window& window) {
+    if (!window.open) return;
     window.open = false;
-    if (window.shown) {
+    bool wasShown = window.shown;
+    if (wasShown) {
         window.shown = false;
         windowClosed();
-        window.closed();
     }
+    window.closed(wasShown);
 }
 
 } // namespace
@@ -120,13 +122,12 @@ void Window::destroyNative() {
     }
 }
 
+
 void Window::show() {
+    if (!open) return; // A closed window's native window may be gone already
     NSWindow* w = (__bridge NSWindow*)nativeWindow;
     if (!w) {
         throw std::runtime_error("Window not found");
-    }
-    if (!open) {
-        return;
     }
     if (!shown) {
         shown = true;

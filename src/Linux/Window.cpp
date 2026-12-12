@@ -23,11 +23,12 @@ void markClosed(Window& window) {
         return;
     }
     window.open = false;
-    if (window.shown) {
+    bool wasShown = window.shown;
+    if (wasShown) {
         window.shown = false;
         windowClosed();
-        window.closed();
     }
+    window.closed(wasShown);
 }
 
 } // namespace

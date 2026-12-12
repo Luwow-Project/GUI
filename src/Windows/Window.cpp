@@ -85,11 +85,12 @@ void Window::show() {
 
 void destroyed(Window& window) {
     window.hWnd = NULL;
-    if (window.shown) {
+    bool wasShown = window.shown;
+    if (wasShown) {
         window.shown = false;
         windowClosed();
-        window.closed();
     }
+    window.closed(wasShown);
 }
 
 void Window::close() {

@@ -21,7 +21,7 @@ public:
     Luwow::Engine::ILuauHost* getHost() const override { return host; }
 
     bool isMainThread() const override { return std::this_thread::get_id() == mainThread; }
-    bool runOnMainThread(const std::function<void()>& work) override;
+    bool runOnMainThread(const std::function<void()>& work, bool later = false) override;
     // Runs the main loop until the shown windows are closed, returning at once when none is shown
     void run() override;
     // Runs the platform's events on the main thread for up to milliseconds, returning sooner once some ran

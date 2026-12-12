@@ -1,13 +1,7 @@
 #pragma once
 
 #include "ILuauModule.h"
-#include "Descriptors.h"
-#include <cstddef>
-#include <cstdint>
 #include <functional>
-#include <memory>
-#include <string>
-#include <vector>
 
 namespace Luwow::Engine {
 class ILuauHost;
@@ -33,8 +27,7 @@ public:
     virtual ~IGuiModule() = default;
     virtual Luwow::Engine::ILuauHost* getHost() const = 0;
     virtual bool isMainThread() const = 0;
-    // Runs work on the main thread and waits for it, releasing the state lock meanwhile. Returns false,
-    // without running it, when the main thread's message loop has ended or won't run.
+    // Runs work on the main thread and waits for it, releasing the state lock meanwhile.
     virtual bool runOnMainThread(const std::function<void()>& work) = 0;
 };
 

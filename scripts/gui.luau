@@ -47,8 +47,6 @@ export type WindowDescriptor = {
 export type ButtonDescriptor = {
 	read Type: "Button",
 	read Name: string?,
-	-- The Window or Panel it's added to by gui.createComponent. Not in a Children table or add, which add it already.
-	read Parent: Control?,
 	read Order: number?,
 	read Caption: string,
 	read Size: Vector?,
@@ -63,8 +61,6 @@ export type ButtonDescriptor = {
 export type TextLabelDescriptor = {
 	read Type: "TextLabel",
 	read Name: string?,
-	-- The Window or Panel it's added to by gui.createComponent. Not in a Children table or add, which add it already.
-	read Parent: Control?,
 	read Order: number?,
 	read Text: string,
 	read Size: Vector?,
@@ -77,8 +73,6 @@ export type TextLabelDescriptor = {
 export type TextBoxDescriptor = {
 	read Type: "TextBox",
 	read Name: string?,
-	-- The Window or Panel it's added to by gui.createComponent. Not in a Children table or add, which add it already.
-	read Parent: Control?,
 	read Order: number?,
 	read Text: string?,
 	read Size: Vector?,
@@ -97,9 +91,6 @@ export type TextBoxDescriptor = {
 export type PanelDescriptor = {
 	read Type: "Panel",
 	read Name: string?,
-	-- The Window, Panel or SplitView it's added to by gui.createComponent. Not in a Children table or add, which add it
-	-- already.
-	read Parent: Control?,
 	read Order: number?,
 	read Title: string?,
 	read Size: Vector?,
@@ -118,8 +109,6 @@ export type PanelDescriptor = {
 export type SplitViewDescriptor = {
 	read Type: "SplitView",
 	read Name: string?,
-	-- The Window or Panel it's added to by gui.createComponent. Not in a Children table or add, which add it already.
-	read Parent: Control?,
 	read Order: number?,
 	read Orientation: ("Horizontal" | "Vertical")?,
 	read DividerPosition: number?,
@@ -138,9 +127,6 @@ export type SplitViewDescriptor = {
 export type ProgressBarDescriptor = {
 	read Type: "ProgressBar",
 	read Name: string?,
-	-- The Window, Panel or RibbonGroup it's added to by gui.createComponent. Not in a Children table or add, which add
-	-- it already.
-	read Parent: Control?,
 	read Order: number?,
 	read Value: number?,
 	read Indeterminate: boolean?,
@@ -157,8 +143,6 @@ export type ProgressBarDescriptor = {
 export type RibbonDescriptor = {
 	read Type: "Ribbon",
 	read Name: string?,
-	-- The Window or Panel it's added to by gui.createComponent. Not in a Children table or add, which add it already.
-	read Parent: Control?,
 	read Order: number?,
 	read SelectedTab: number?,
 	read Size: Vector?,
@@ -172,8 +156,6 @@ export type RibbonDescriptor = {
 export type RibbonTabDescriptor = {
 	read Type: "RibbonTab",
 	read Name: string?,
-	-- The Ribbon it's added to by gui.createComponent. Not in a Children table or add, which add it already.
-	read Parent: Control?,
 	read Order: number?,
 	read Title: string?,
 	read Children: Children<RibbonGroupDescriptor>?,
@@ -188,8 +170,6 @@ export type RibbonTabDescriptor = {
 export type RibbonGroupDescriptor = {
 	read Type: "RibbonGroup",
 	read Name: string?,
-	-- The RibbonTab it's added to by gui.createComponent. Not in a Children table or add, which add it already.
-	read Parent: Control?,
 	read Order: number?,
 	read Title: string?,
 	read Rows: number?,
@@ -199,8 +179,6 @@ export type RibbonGroupDescriptor = {
 export type TextAreaDescriptor = {
 	read Type: "TextArea",
 	read Name: string?,
-	-- The Window or Panel it's added to by gui.createComponent. Not in a Children table or add, which add it already.
-	read Parent: Control?,
 	read Order: number?,
 	read Text: string?,
 	read Size: Vector?,
@@ -213,8 +191,6 @@ export type TextAreaDescriptor = {
 export type DropdownDescriptor = {
 	read Type: "Dropdown",
 	read Name: string?,
-	-- The Window or Panel it's added to by gui.createComponent. Not in a Children table or add, which add it already.
-	read Parent: Control?,
 	read Order: number?,
 	read Items: { string }?,
 	-- The 1-based position of the item selected, 0 for none
@@ -229,8 +205,6 @@ export type DropdownDescriptor = {
 export type CheckboxDescriptor = {
 	read Type: "Checkbox",
 	read Name: string?,
-	-- The Window or Panel it's added to by gui.createComponent. Not in a Children table or add, which add it already.
-	read Parent: Control?,
 	read Order: number?,
 	read Caption: string,
 	read Checked: boolean?,
@@ -249,8 +223,6 @@ export type ListItem = string | { read Text: string, read Children: { read [numb
 export type ListViewDescriptor = {
 	read Type: "ListView",
 	read Name: string?,
-	-- The Window or Panel it's added to by gui.createComponent. Not in a Children table or add, which add it already.
-	read Parent: Control?,
 	read Order: number?,
 	read Items: { read [number]: ListItem }?,
 	-- The 1-based position of the item selected at each level, such as { 2, 1 }, or {} for none
@@ -265,8 +237,6 @@ export type ListViewDescriptor = {
 export type MenuItemDescriptor = {
 	read Type: "MenuItem",
 	read Name: string?,
-	-- The control it's added to by gui.createComponent. Not in a Children table or add, which add it already.
-	read Parent: Menu?,
 	read Order: number?,
 	read Title: string,
 	-- Connected to OnSelected
@@ -276,8 +246,6 @@ export type MenuItemDescriptor = {
 export type MenuDescriptor = {
 	read Type: "Menu",
 	read Name: string?,
-	-- The control it's added to by gui.createComponent. Not in a Children table or add, which add it already.
-	read Parent: MenuBar?,
 	read Order: number?,
 	read Title: string,
 	read Children: Children<MenuItemDescriptor>?,
@@ -286,8 +254,6 @@ export type MenuDescriptor = {
 export type MenuBarDescriptor = {
 	read Type: "MenuBar",
 	read Name: string?,
-	-- The control it's added to by gui.createComponent. Not in a Children table or add, which add it already.
-	read Parent: Window?,
 	read Order: number?,
 	read Children: Children<MenuDescriptor>?,
 }
@@ -314,8 +280,9 @@ export type Control = {
 	read Name: string?,
 	-- The descriptor's Type
 	read ClassName: string,
-	-- nil for a window
-	read Parent: Control?,
+	-- nil for a window. Setting it moves the control to the end of that control's children, as add would, and nil
+	-- detaches it. It keeps its properties, signals and children either way, which remove doesn't.
+	Parent: Control?,
 
 	--[=[
 		The control's children, in order. Of those in a window, one earlier is in front of those after it where they
@@ -370,7 +337,8 @@ export type Window = Control & {
 	show: (self: Window) -> (),
 
 	--[=[
-		Closes the window, firing OnClose if it's been shown.
+		Closes the window, firing OnClose if it's been shown. Its controls keep their properties, but their signals'
+		handlers are disconnected once it's closed, and nothing can be added to it.
 	]=]
 	close: (self: Window) -> (),
 }
@@ -678,8 +646,8 @@ end
 
 --[=[
 	Creates the component of the descriptor's Type, with its Children. A Window is made at once. Any other
-	component is added to its descriptor's Parent, as add would, or is detached, with no parent, until it's added to a
-	control with add. It appears once it's in a window's tree. A detached control's properties can be set meanwhile.
+	component is detached, with no parent, until it's added to a control with add. It appears once it's in a window's
+	tree. A detached control's properties can be set meanwhile.
 
 	@param descriptor The descriptor of any component.
 	@return The new control.

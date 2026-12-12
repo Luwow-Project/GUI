@@ -102,6 +102,10 @@ public:
         return 1;
     }
 
+    int setParent(lua_State* L) {
+        return setControlParent(L, self(L));
+    }
+
     int getAbsoluteSize(lua_State* L) {
         self(L);
         lua_settop(L, 1);
@@ -176,7 +180,7 @@ public:
         std::vector<PropertyDef> properties = {
             { "Name", &Handle::getName, nullptr },
             { "ClassName", &Handle::getClassName, nullptr },
-            { "Parent", &Handle::getParent, nullptr },
+            { "Parent", &Handle::getParent, &Handle::setParent },
         };
         for (const Property<N>& property : N::GetProperties()) {
             properties.push_back({ property.name, &Handle::getProperty, property.set ? &Handle::setProperty : nullptr });

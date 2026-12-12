@@ -131,10 +131,11 @@ void GuiModule::run() {
         loopRunning = false;
     }
     loopEnded = true;
+    stopControls();
 }
 
-bool GuiModule::runOnMainThread(const std::function<void()>& work) {
-    if (isMainThread()) {
+bool GuiModule::runOnMainThread(const std::function<void()>& work, bool later) {
+    if (isMainThread() && !later) {
         work();
         return true;
     }
@@ -142,6 +143,7 @@ bool GuiModule::runOnMainThread(const std::function<void()>& work) {
 
     auto call = std::make_shared<MainThreadCall>(work);
     if (!post(call)) return false;
+    if (later) return true;
     Luwow::Engine::StateRelease release(host);
     return call->wait(loopEnded);
 }

@@ -44,7 +44,7 @@ public:
     }
 
 private:
-    const std::function<void()>& work;
+    std::function<void()> work;
     std::mutex mutex;
     std::condition_variable done;
     bool started = false;

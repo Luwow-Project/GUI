@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Descriptors.h"
 #include "IGuiModule.h"
 #include "Natives.h"
 #include <cstddef>
@@ -16,16 +17,10 @@ namespace Luwow::Gui {
 
 // A descriptor made into a control at runtime, with its children as controls too. A control has its native control while
 // it's in a window's tree, and is detached, its properties kept for its native control, until it's added to one.
-// Each kind of control is a class of its own, in its own file: it implements the pure virtual methods scripts reach it
-// through, overrides the defaults it needs to, and declares the native methods below and what else it needs of its
-// native control. The platform's files define those, and its Natives.h has what each kind keeps of its native control,
-// which the kind's class derives from.
 class Control : public std::enable_shared_from_this<Control> {
 public:
-    // Its children that are still held become detached
-    virtual ~Control() {
-        for (const std::shared_ptr<Control>& child : children) child->parent = nullptr;
-    }
+    // Its children that are still held become detached, and it lets go of the signals it still has
+    virtual ~Control();
 
     std::string name;
     // Where it goes among the siblings of a Children table, lower first
@@ -79,8 +74,16 @@ public:
     virtual void setBounds(int left, int top, int width, int height) { (void)left; (void)top; (void)width; (void)height; }
 };
 
-// The host the controls' state belongs to
+// The host the controls' state belongs to, nullptr once the controls are stopped
 Luwow::Engine::ILuauHost* controlHost();
+// Called after the gui's loop ended
+void stopControls();
+// The gui module the controls belong to
+IGuiModule* controlModule();
+// Destroys the native controls of a window's tree, deepest first, and
+// disconnects their signals' handlers. The controls keep their properties and their places, and the window stays
+// created, so nothing can be added to it.
+void releaseClosedWindow(lua_State* L, Control& window);
 
 // For the platform, on the main thread once the control has its native control: the user changed it, so its properties
 // are brought up to date
@@ -115,6 +118,8 @@ std::shared_ptr<Control> controlArg(lua_State* L, int index);
 std::shared_ptr<Control> buildControl(lua_State* L, int index, Control* parent, size_t position, const char* key = nullptr);
 // Adds the detached control to parent at position, making its tree's native controls when parent is in a window
 void attachControl(lua_State* L, const std::shared_ptr<Control>& control, Control& parent, size_t position);
+// Sets the control's parent to a different control.
+int setControlParent(lua_State* L, Control& control);
 // gui.createComponent(descriptor), the control of any descriptor Type with its Children
 int createComponent(lua_State* L);
 // Takes the child at index and its children away
