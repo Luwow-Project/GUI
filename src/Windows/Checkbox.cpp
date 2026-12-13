@@ -1,28 +1,34 @@
 #include <windows.h>
-#include "Checkbox.h"
+#include "ControlNodes/Checkbox.h"
 #include "Window.h"
 #include <stdexcept>
 
 namespace Luwow::Gui {
 
-Checkbox::Checkbox(const CheckboxDescriptor& descriptor, IWindow* parent) {
-    window = dynamic_cast<Window*>(parent);
-    if (!window) {
-        throw std::runtime_error("Parent window is not a Window");
-    }
+namespace {
 
-    id = window->registerControl(this);
+void notified(Control& control, UINT code) {
+    if (code == BN_CLICKED) static_cast<Checkbox&>(control).toggled();
+}
 
-    HWND hParent = window->getHWND();
+} // namespace
+
+void Checkbox::createNative(Control* parent, size_t position) {
+    (void)position;
+    window = Window::containing(*parent);
+
+    id = window->registerControl(*this, notified);
+
+    HWND hParent = hostOf(*parent);
     hCheck = CreateWindowExA(
         0,
         "BUTTON",
-        descriptor.Caption.c_str(),
-        WS_TABSTOP | WS_VISIBLE | WS_CHILD | BS_AUTOCHECKBOX,
-        descriptor.Left,
-        descriptor.Top,
-        descriptor.Width,
-        descriptor.Height,
+        properties.Caption.c_str(),
+        WS_TABSTOP | WS_VISIBLE | WS_CHILD | WS_CLIPSIBLINGS | BS_AUTOCHECKBOX,
+        properties.Left,
+        properties.Top,
+        properties.Width,
+        properties.Height,
         hParent,
         (HMENU)(UINT_PTR)id,
         (HINSTANCE)GetWindowLongPtr(hParent, GWLP_HINSTANCE),
@@ -32,12 +38,16 @@ Checkbox::Checkbox(const CheckboxDescriptor& descriptor, IWindow* parent) {
         window->unregisterControl(id);
         throw std::runtime_error("Failed to create check box");
     }
-    setChecked(descriptor.Checked);
+    setChecked(properties.Checked);
 }
 
-Checkbox::~Checkbox() {
+void Checkbox::destroyNative() {
     window->unregisterControl(id);
-    if (window->isOpen()) DestroyWindow(hCheck);
+    if (window->isOpen()) destroyControl(hCheck);
+}
+
+void* Checkbox::getNativeHandle() const {
+    return hCheck;
 }
 
 void Checkbox::setCaption(const std::string& caption) {

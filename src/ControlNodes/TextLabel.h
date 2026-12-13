@@ -3,23 +3,29 @@
 #include "Control.h"
 #include "Property.h"
 
-namespace Luwow::Gui::ControlNode {
+namespace Luwow::Gui {
 
 // A static text label in a window
-class TextLabel : public Control {
+class TextLabel final : public Control, public NativeTextLabel {
 public:
     static constexpr const char* TypeName = "TextLabel";
-    static const Properties<TextLabel>& GetProperties();
+    static const std::vector<Property<TextLabel>>& GetProperties();
 
-    using Control::Control;
     const char* typeName() const override { return TypeName; }
     void pushHandle(lua_State* L) override;
+    const DefaultDescriptor* defaultDescriptor() const override { return &properties; }
     void readProperties(lua_State* L, int index) override;
-    void createNative(lua_State* L, Control* parent, size_t position) override;
-    void destroyNative() override { native.reset(); }
 
     TextLabelDescriptor properties;
-    std::unique_ptr<ITextLabel> native;
+
+    // Its native control's, which the platform defines
+    void createNative(Control* parent, size_t position) override;
+    void destroyNative() override;
+    void* getNativeHandle() const override;
+    void setBounds(int left, int top, int width, int height) override;
+
+    // The platform's
+    void setText(const std::string& text);
 };
 
-} // namespace Luwow::Gui::ControlNode
+} // namespace Luwow::Gui

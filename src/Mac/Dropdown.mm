@@ -1,6 +1,6 @@
 #import <Cocoa/Cocoa.h>
 
-#include "Dropdown.h"
+#include "ControlNodes/Dropdown.h"
 #include "Window.h"
 #include <stdexcept>
 
@@ -11,25 +11,21 @@
 @implementation LuwowDropdownTarget
 - (void)selected:(id)sender {
     (void)sender;
-    if (self.cppDropdown && self.cppDropdown->onSelectionChanged) self.cppDropdown->onSelectionChanged();
+    if (self.cppDropdown) self.cppDropdown->selectionChanged();
 }
 @end
 
 namespace Luwow::Gui {
 
-Dropdown::Dropdown(const DropdownDescriptor& descriptor, IWindow* parent) {
-    window = dynamic_cast<Window*>(parent);
-    if (!window) {
-        throw std::runtime_error("Parent window is not a Window");
-    }
-
-    NSView* contentView = (__bridge NSView*)window->getNativeContentView();
+void Dropdown::createNative(Control* parent, size_t position) {
+    (void)position;
+    NSView* contentView = (__bridge NSView*)contentViewOf(*parent);
     if (!contentView) {
         throw std::runtime_error("Parent window has no content view");
     }
 
     @autoreleasepool {
-        NSRect frame = NSMakeRect(descriptor.Left, descriptor.Top, descriptor.Width, descriptor.Height);
+        NSRect frame = NSMakeRect(properties.Left, properties.Top, properties.Width, properties.Height);
         NSPopUpButton* popUp = [[NSPopUpButton alloc] initWithFrame:frame pullsDown:NO];
 
         LuwowDropdownTarget* target = [[LuwowDropdownTarget alloc] init];
@@ -42,11 +38,11 @@ Dropdown::Dropdown(const DropdownDescriptor& descriptor, IWindow* parent) {
         nativePopUp = (__bridge_retained void*)popUp;
         nativeTarget = (__bridge_retained void*)target;
     }
-    setItems(descriptor.Items);
-    setSelected(descriptor.SelectedIndex - 1);
+    setItems(properties.Items);
+    setSelected(properties.SelectedIndex - 1);
 }
 
-Dropdown::~Dropdown() {
+void Dropdown::destroyNative() {
     @autoreleasepool {
         if (nativePopUp) {
             NSPopUpButton* popUp = (__bridge NSPopUpButton*)nativePopUp;
@@ -66,6 +62,10 @@ Dropdown::~Dropdown() {
     }
 }
 
+void* Dropdown::getNativeHandle() const {
+    return nativePopUp;
+}
+
 void Dropdown::setItems(const std::vector<std::string>& items) {
     NSPopUpButton* popUp = (__bridge NSPopUpButton*)nativePopUp;
     [popUp removeAllItems];
@@ -73,6 +73,7 @@ void Dropdown::setItems(const std::vector<std::string>& items) {
         NSString* title = [NSString stringWithUTF8String:item.c_str()];
         [[popUp menu] addItemWithTitle:title action:nil keyEquivalent:@""];
     }
+    fitView(nativePopUp);
 }
 
 void Dropdown::setSelected(int index) {
@@ -88,6 +89,7 @@ int Dropdown::getSelected() const {
 void Dropdown::setBounds(int left, int top, int width, int height) {
     NSPopUpButton* popUp = (__bridge NSPopUpButton*)nativePopUp;
     [popUp setFrame:NSMakeRect(left, top, width, height)];
+    fitView(nativePopUp);
 }
 
 } // namespace Luwow::Gui

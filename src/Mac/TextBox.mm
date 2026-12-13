@@ -1,6 +1,6 @@
 #import <Cocoa/Cocoa.h>
 
-#include "TextBox.h"
+#include "ControlNodes/TextBox.h"
 #include "Window.h"
 #include <stdexcept>
 
@@ -11,29 +11,32 @@
 @implementation LuwowTextBoxDelegate
 - (void)controlTextDidChange:(NSNotification*)notification {
     (void)notification;
-    if (self.cppTextBox) {
+    if (self.cppTextBox && !self.cppTextBox->updating) {
         self.cppTextBox->textChanged();
+    }
+}
+
+- (void)controlTextDidEndEditing:(NSNotification*)notification {
+    NSInteger movement = [notification.userInfo[@"NSTextMovement"] integerValue];
+    if (self.cppTextBox) {
+        self.cppTextBox->committed(movement == NSReturnTextMovement);
     }
 }
 @end
 
 namespace Luwow::Gui {
 
-TextBox::TextBox(const TextBoxDescriptor& descriptor, IWindow* parent) {
-    window = dynamic_cast<Window*>(parent);
-    if (!window) {
-        throw std::runtime_error("Parent window is not a Window");
-    }
-
-    NSView* contentView = (__bridge NSView*)window->getNativeContentView();
+void TextBox::createNative(Control* parent, size_t position) {
+    (void)position;
+    NSView* contentView = (__bridge NSView*)contentViewOf(*parent);
     if (!contentView) {
         throw std::runtime_error("Parent window has no content view");
     }
 
     @autoreleasepool {
-        NSRect frame = NSMakeRect(descriptor.Left, descriptor.Top, descriptor.Width, descriptor.Height);
+        NSRect frame = NSMakeRect(properties.Left, properties.Top, properties.Width, properties.Height);
         NSTextField* field = [[NSTextField alloc] initWithFrame:frame];
-        [field setStringValue:[NSString stringWithUTF8String:descriptor.Text.c_str()]];
+        [field setStringValue:[NSString stringWithUTF8String:properties.Text.c_str()]];
         [field setEditable:YES];
         [field setSelectable:YES];
         [field setBezeled:YES];
@@ -48,9 +51,10 @@ TextBox::TextBox(const TextBoxDescriptor& descriptor, IWindow* parent) {
         nativeField = (__bridge_retained void*)field;
         nativeDelegate = (__bridge_retained void*)delegate;
     }
+    fitView(nativeField);
 }
 
-TextBox::~TextBox() {
+void TextBox::destroyNative() {
     @autoreleasepool {
         if (nativeField) {
             NSTextField* field = (__bridge NSTextField*)nativeField;
@@ -68,6 +72,10 @@ TextBox::~TextBox() {
             (void)field;
         }
     }
+}
+
+void* TextBox::getNativeHandle() const {
+    return nativeField;
 }
 
 void TextBox::setText(const std::string& text) {
@@ -88,10 +96,7 @@ std::string TextBox::getText() const {
 void TextBox::setBounds(int left, int top, int width, int height) {
     NSTextField* field = (__bridge NSTextField*)nativeField;
     [field setFrame:NSMakeRect(left, top, width, height)];
-}
-
-void TextBox::textChanged() {
-    if (!updating && onTextChanged) onTextChanged();
+    fitView(nativeField);
 }
 
 } // namespace Luwow::Gui

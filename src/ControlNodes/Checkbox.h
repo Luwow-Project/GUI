@@ -3,24 +3,35 @@
 #include "Control.h"
 #include "Property.h"
 
-namespace Luwow::Gui::ControlNode {
+namespace Luwow::Gui {
 
 // A check box with its caption in a window
-class Checkbox : public Control {
+class Checkbox final : public Control, public NativeCheckbox {
 public:
     static constexpr const char* TypeName = "Checkbox";
-    static const Properties<Checkbox>& GetProperties();
+    static const std::vector<Property<Checkbox>>& GetProperties();
 
-    using Control::Control;
     const char* typeName() const override { return TypeName; }
     void pushHandle(lua_State* L) override;
+    const DefaultDescriptor* defaultDescriptor() const override { return &properties; }
     void readProperties(lua_State* L, int index) override;
-    void createNative(lua_State* L, Control* parent, size_t position) override;
-    void destroyNative() override { native.reset(); }
     void sync(lua_State* L) override;
 
     CheckboxDescriptor properties;
-    std::unique_ptr<ICheckbox> native;
+
+    // Its native control's, which the platform defines
+    void createNative(Control* parent, size_t position) override;
+    void destroyNative() override;
+    void* getNativeHandle() const override;
+    void setBounds(int left, int top, int width, int height) override;
+
+    // The platform's
+    void setCaption(const std::string& caption);
+    void setChecked(bool checked);
+    bool isChecked() const;
+
+    // For the platform: the user toggled it
+    void toggled() { syncFromNative(*this); }
 };
 
-} // namespace Luwow::Gui::ControlNode
+} // namespace Luwow::Gui

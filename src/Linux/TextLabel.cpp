@@ -1,27 +1,28 @@
-#include "TextLabel.h"
+#include "ControlNodes/TextLabel.h"
 #include "Window.h"
 
-#include <stdexcept>
+#include <gtkmm/label.h>
 
 namespace Luwow::Gui {
 
-TextLabel::TextLabel(const TextLabelDescriptor& descriptor, IWindow* parent) {
-    window = dynamic_cast<Window*>(parent);
-    if (!window) {
-        throw std::runtime_error("Parent window is not a Window");
-    }
-
-    label = Gtk::manage(new Gtk::Label(descriptor.Text));
+void TextLabel::createNative(Control* parent, size_t position) {
+    (void)position;
+    label = Gtk::manage(new Gtk::Label(properties.Text));
     label->set_xalign(0.0f);
-    if (descriptor.Width > 0 && descriptor.Height > 0) {
-        label->set_size_request(descriptor.Width, descriptor.Height);
+    label->set_yalign(0.0f);
+    if (properties.Width > 0 && properties.Height > 0) {
+        label->set_size_request(properties.Width, properties.Height);
     }
-    window->getFixed()->put(*label, descriptor.Left, descriptor.Top);
+    areaOf(*parent)->put(*label, properties.Left, properties.Top);
     label->show();
 }
 
-TextLabel::~TextLabel() {
+void TextLabel::destroyNative() {
     delete label;
+}
+
+void* TextLabel::getNativeHandle() const {
+    return label->gobj();
 }
 
 void TextLabel::setText(const std::string& text) {
@@ -29,7 +30,7 @@ void TextLabel::setText(const std::string& text) {
 }
 
 void TextLabel::setBounds(int left, int top, int width, int height) {
-    window->getFixed()->move(*label, left, top);
+    moveWidget(*label, left, top);
     if (width > 0 && height > 0) {
         label->set_size_request(width, height);
     }

@@ -1,33 +1,33 @@
-#include "Dropdown.h"
+#include "ControlNodes/Dropdown.h"
 #include "Window.h"
 
-#include <stdexcept>
+#include <gtkmm/comboboxtext.h>
 
 namespace Luwow::Gui {
 
-Dropdown::Dropdown(const DropdownDescriptor& descriptor, IWindow* parent) {
-    window = dynamic_cast<Window*>(parent);
-    if (!window) {
-        throw std::runtime_error("Parent window is not a Window");
-    }
-
+void Dropdown::createNative(Control* parent, size_t position) {
+    (void)position;
     combo = Gtk::manage(new Gtk::ComboBoxText());
-    setItems(descriptor.Items);
-    setSelected(descriptor.SelectedIndex - 1);
-    if (descriptor.Width > 0 && descriptor.Height > 0) {
-        combo->set_size_request(descriptor.Width, descriptor.Height);
+    setItems(properties.Items);
+    setSelected(properties.SelectedIndex - 1);
+    if (properties.Width > 0 && properties.Height > 0) {
+        combo->set_size_request(properties.Width, properties.Height);
     }
-    window->getFixed()->put(*combo, descriptor.Left, descriptor.Top);
+    areaOf(*parent)->put(*combo, properties.Left, properties.Top);
     combo->show();
 
     changed = combo->signal_changed().connect([this] {
-        if (!updating && onSelectionChanged) onSelectionChanged();
+        if (!updating) selectionChanged();
     });
 }
 
-Dropdown::~Dropdown() {
+void Dropdown::destroyNative() {
     changed.disconnect();
     delete combo;
+}
+
+void* Dropdown::getNativeHandle() const {
+    return combo->gobj();
 }
 
 void Dropdown::setItems(const std::vector<std::string>& items) {
@@ -48,7 +48,7 @@ int Dropdown::getSelected() const {
 }
 
 void Dropdown::setBounds(int left, int top, int width, int height) {
-    window->getFixed()->move(*combo, left, top);
+    moveWidget(*combo, left, top);
     if (width > 0 && height > 0) {
         combo->set_size_request(width, height);
     }

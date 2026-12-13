@@ -1,25 +1,38 @@
-#include "MenuItem.h"
+#include "Menu.h"
 #include "Window.h"
 #include <stdexcept>
 
 namespace Luwow::Gui {
 
-MenuItem::MenuItem(const MenuItemDescriptor& descriptor, IWindow* parent) : title(descriptor.Title) {
-    window = dynamic_cast<Window*>(parent);
-    if (!window) {
-        throw std::runtime_error("Parent window is not a Window");
-    }
+namespace {
 
-    id = window->registerControl(this);
+void notified(Control& control, UINT code) {
+    if (code == BN_CLICKED) static_cast<MenuItem&>(control).selected();
 }
 
-MenuItem::~MenuItem() {
+} // namespace
+
+void MenuItem::createNative(Control* parent, size_t position) {
+    window = Window::containing(*parent);
+    id = window->registerControl(*this, notified);
+    try {
+        insertItem(*static_cast<Menu*>(parent), position, *this);
+    } catch (...) {
+        window->unregisterControl(id);
+        throw;
+    }
+}
+
+void MenuItem::destroyNative() {
     window->unregisterControl(id);
     if (owner && window->isOpen()) DeleteMenu(owner, id, MF_BYCOMMAND);
 }
 
+void* MenuItem::getNativeHandle() const {
+    return owner;
+}
+
 void MenuItem::setTitle(const std::string& title) {
-    this->title = title;
     if (owner && window->isOpen()) ModifyMenuA(owner, id, MF_BYCOMMAND | MF_STRING, id, title.c_str());
 }
 

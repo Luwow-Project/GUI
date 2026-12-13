@@ -1,6 +1,7 @@
 #import <Cocoa/Cocoa.h>
 
-#include "MenuItem.h"
+#include "ControlNodes/MenuItem.h"
+#include "Menu.h"
 #include "Mnemonic.h"
 #include <string>
 
@@ -12,17 +13,16 @@
 - (void)selected:(id)sender {
     (void)sender;
     if (self.cppMenuItem) {
-        if (self.cppMenuItem->onCommand) self.cppMenuItem->onCommand();
+        self.cppMenuItem->selected();
     }
 }
 @end
 
 namespace Luwow::Gui {
 
-MenuItem::MenuItem(const MenuItemDescriptor& descriptor, IWindow* parent) {
-    (void)parent;
+void MenuItem::createNative(Control* parent, size_t position) {
     @autoreleasepool {
-        std::string title = stripMnemonic(descriptor.Title);
+        std::string title = stripMnemonic(properties.Title);
         NSMenuItem* item = [[NSMenuItem alloc]
             initWithTitle:[NSString stringWithUTF8String:title.c_str()]
                    action:@selector(selected:)
@@ -35,9 +35,10 @@ MenuItem::MenuItem(const MenuItemDescriptor& descriptor, IWindow* parent) {
         nativeMenuItem = (__bridge_retained void*)item;
         nativeTarget = (__bridge_retained void*)target;
     }
+    insertItem(*static_cast<Menu*>(parent), position, *this);
 }
 
-MenuItem::~MenuItem() {
+void MenuItem::destroyNative() {
     @autoreleasepool {
         if (nativeMenuItem) {
             NSMenuItem* item = (__bridge NSMenuItem*)nativeMenuItem;
@@ -58,6 +59,10 @@ MenuItem::~MenuItem() {
             (void)item;
         }
     }
+}
+
+void* MenuItem::getNativeHandle() const {
+    return nativeMenuItem;
 }
 
 void MenuItem::setTitle(const std::string& title) {

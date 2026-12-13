@@ -4,7 +4,6 @@
 #ifdef GDK_WINDOWING_X11
 #include <gdk/gdkx.h>
 #endif
-#include <stdexcept>
 
 namespace Luwow::Gui {
 namespace {
@@ -18,12 +17,41 @@ bool positionsKnown() {
 #endif
 }
 
+// Marks the window closed, ending the loop with the last shown one
+void markClosed(Window& window) {
+    if (!window.open) {
+        return;
+    }
+    window.open = false;
+    bool wasShown = window.shown;
+    if (wasShown) {
+        window.shown = false;
+        windowClosed();
+    }
+    window.closed(wasShown);
+}
+
 } // namespace
 
-Window::Window(const WindowDescriptor& descriptor)
-    : left(descriptor.Left), top(descriptor.Top), width(descriptor.Width), height(descriptor.Height) {
-    gtkWindow = std::make_unique<Gtk::Window>();
-    gtkWindow->set_title(descriptor.Title);
+Gtk::Layout* areaOf(Control& parent) {
+    if (auto* window = dynamic_cast<Window*>(&parent)) return window->area;
+    return Glib::wrap(GTK_LAYOUT(parent.getNativeHandle()));
+}
+
+void moveWidget(Gtk::Widget& widget, int left, int top) {
+    if (auto* layout = dynamic_cast<Gtk::Layout*>(widget.get_parent())) layout->move(widget, left, top);
+}
+
+void Window::createNative(Control* parent, size_t position) {
+    (void)parent;
+    (void)position;
+    left = properties.Left;
+    top = properties.Top;
+    width = properties.Width;
+    height = properties.Height;
+
+    gtkWindow = new Gtk::Window();
+    gtkWindow->set_title(properties.Title);
     if (width > 0 && height > 0) {
         gtkWindow->set_default_size(width, height);
     } else {
@@ -31,54 +59,45 @@ Window::Window(const WindowDescriptor& descriptor)
     }
     gtkWindow->move(left, top);
 
-    // The menu bar sits above the fixed area, so button coordinates are client
+    // The menu bar sits above the controls' area, so button coordinates are client
     // coordinates below the menu, matching the Win32 client area.
     vbox = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 0));
-    fixed = Gtk::manage(new Gtk::Fixed());
-    vbox->pack_start(*fixed, true, true, 0);
-    fixed->show();
+    area = Gtk::manage(new Gtk::Layout());
+    vbox->pack_start(*area, true, true, 0);
+    area->show();
     vbox->show();
     gtkWindow->add(*vbox);
 
-    deleteConnection = gtkWindow->signal_delete_event().connect(sigc::mem_fun(*this, &Window::onDeleteEvent));
-    configureConnection = gtkWindow->signal_configure_event().connect(sigc::mem_fun(*this, &Window::onConfigureEvent), false);
+    deleteConnection = gtkWindow->signal_delete_event().connect([this](GdkEventAny*) {
+        close();
+        return true;
+    });
+    configureConnection = gtkWindow->signal_configure_event().connect([this](GdkEventConfigure*) {
+        if (!open) {
+            return false;
+        }
+        if (positionsKnown()) {
+            gtkWindow->get_position(left, top);
+        }
+        gtkWindow->get_size(width, height);
+        boundsChanged();
+        return false;
+    }, false);
+    areaConnection = area->signal_size_allocate().connect([this](Gtk::Allocation&) {
+        if (open) boundsChanged();
+    });
+    opened();
 }
 
-Window::~Window() {
+void Window::destroyNative() {
     deleteConnection.disconnect();
     configureConnection.disconnect();
-    markClosed();
-}
-
-void Window::markClosed() {
-    if (!open) {
-        return;
-    }
-    open = false;
-    if (shown) {
-        shown = false;
-        windowClosed();
-    }
-}
-
-bool Window::onDeleteEvent(GdkEventAny* event) {
-    (void)event;
-    close();
-    return true;
-}
-
-// Moved or resized, by the user, the window manager or setBounds
-bool Window::onConfigureEvent(GdkEventConfigure* event) {
-    (void)event;
-    if (!open) {
-        return false;
-    }
-    if (positionsKnown()) {
-        gtkWindow->get_position(left, top);
-    }
-    gtkWindow->get_size(width, height);
-    if (onBoundsChanged) onBoundsChanged();
-    return false;
+    areaConnection.disconnect();
+    markClosed(*this);
+    delete gtkWindow;
+    gtkWindow = nullptr;
+    vbox = nullptr;
+    area = nullptr;
 }
 
 void Window::show() {
@@ -101,7 +120,11 @@ void Window::close() {
         return;
     }
     gtkWindow->hide();
-    markClosed();
+    markClosed(*this);
+}
+
+bool Window::isOpen() const {
+    return open;
 }
 
 void* Window::getNativeHandle() const {
@@ -137,10 +160,15 @@ void Window::getBounds(int& left, int& top, int& width, int& height) const {
     height = this->height;
 }
 
-void Window::setMenuBar(Gtk::Widget& menuBar) {
-    vbox->pack_start(menuBar, false, false, 0);
-    vbox->reorder_child(menuBar, 0);
-    menuBar.show();
+// The area's once it's shown, and the window's size until then
+void Window::getContentSize(int& width, int& height) const {
+    if (open && area->get_mapped()) {
+        width = area->get_allocated_width();
+        height = area->get_allocated_height();
+        return;
+    }
+    width = this->width;
+    height = this->height;
 }
 
 } // namespace Luwow::Gui

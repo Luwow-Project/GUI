@@ -1,7 +1,10 @@
 #include "GuiModule.h"
 #include "Window.h"
+#include "ControlNodes/Control.h"
 
 #include <windows.h>
+#include <commctrl.h>
+#include <map>
 
 namespace Luwow::Gui {
 
@@ -25,11 +28,17 @@ Window* GetWindow(HWND hWnd) {
     return (Window*)GetWindowLongPtr(hWnd, GWLP_USERDATA);
 }
 
+bool isLabel(HWND control) {
+    char className[8] = {};
+    GetClassNameA(control, className, sizeof className);
+    return lstrcmpiA(className, "Static") == 0;
+}
+
 LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) {
     switch (message) {
         case WM_DESTROY:
         {
-            if (Window* window = GetWindow(hWnd)) window->destroyed();
+            if (Window* window = GetWindow(hWnd)) destroyed(*window);
             break;
         }
         case WM_MOVE:
@@ -39,26 +48,24 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) 
             if (window && !IsIconic(hWnd)) window->boundsChanged();
             break;
         }
+        // A control's notification, or a menu item's command. An edit control made with text reports the change
+        // before it's made, which its control passes over.
         case WM_COMMAND:
         {
-            Window* window = GetWindow(hWnd);
-            if (!window) break;
-            WORD notification = HIWORD(wParam);
-            uint16_t commandId = LOWORD(wParam);
-            IControl* control = window->getControl(commandId);
-            if (!control) break;
-            if (auto* command = dynamic_cast<ICommandControl*>(control)) {
-                if (notification == BN_CLICKED && command->onCommand) command->onCommand();
-            }
-            // An edit control made with text reports the change before its handler is set
-            else if (auto* text = dynamic_cast<ITextEditorControl*>(control)) {
-                if (notification == EN_CHANGE && text->onTextChanged) text->onTextChanged();
-                else if ((notification == EN_VSCROLL || notification == EN_HSCROLL) && text->onScrolled) text->onScrolled();
-            }
-            else if (auto* dropdown = dynamic_cast<IDropdown*>(control)) {
-                if (notification == CBN_SELCHANGE && dropdown->onSelectionChanged) dropdown->onSelectionChanged();
-            }
-
+            if (Window* window = GetWindow(hWnd)) window->notify(LOWORD(wParam), HIWORD(wParam));
+            break;
+        }
+        case WM_CTLCOLORSTATIC: // Make the label backgrounds transparent
+        {
+            if (!isLabel((HWND)lParam)) break;
+            SetBkMode((HDC)wParam, TRANSPARENT);
+            if (GetPropW((HWND)lParam, DisabledLabelProperty)) SetTextColor((HDC)wParam, GetSysColor(COLOR_GRAYTEXT));
+            return (LRESULT)GetStockObject(NULL_BRUSH);
+        }
+        case WM_NOTIFY:
+        {
+            auto* header = reinterpret_cast<NMHDR*>(lParam);
+            if (Window* window = GetWindow(hWnd)) window->notify((uint16_t)header->idFrom, header->code);
             break;
         }
     }
@@ -67,6 +74,108 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) 
 
 } // namespace
 
+void setNativeVisible(void* handle, bool visible) {
+    if (handle) ShowWindow((HWND)handle, visible ? SW_SHOWNA : SW_HIDE);
+}
+
+const wchar_t* const DisabledLabelProperty = L"LuwowDisabledLabel";
+const wchar_t* const TextSizeProperty = L"LuwowTextSize";
+
+void destroyControl(HWND control) {
+    RemovePropW(control, DisabledLabelProperty);
+    RemovePropW(control, TextSizeProperty);
+    DestroyWindow(control);
+}
+
+void setNativeEnabled(void* handle, bool enabled) {
+    if (!handle) return;
+    HWND control = (HWND)handle;
+    if (isLabel(control)) {
+        if (enabled) RemovePropW(control, DisabledLabelProperty);
+        else SetPropW(control, DisabledLabelProperty, (HANDLE)1);
+        RECT rect = {};
+        GetClientRect(control, &rect);
+        redrawBehind(control, rect);
+        return;
+    }
+    EnableWindow(control, enabled);
+}
+
+HFONT messageFont(int size) {
+    static std::map<int, HFONT> fonts;
+    if (size <= 0) return NULL;
+    HFONT& font = fonts[size];
+    if (!font) {
+        NONCLIENTMETRICSA metrics = {};
+        metrics.cbSize = sizeof(metrics);
+        SystemParametersInfoA(SPI_GETNONCLIENTMETRICS, sizeof(metrics), &metrics, 0);
+        metrics.lfMessageFont.lfHeight = -size;
+        font = CreateFontIndirectA(&metrics.lfMessageFont);
+    }
+    return font;
+}
+
+void setNativeTextSize(void* handle, int size) {
+    if (!handle) return;
+    HWND control = (HWND)handle;
+    if (size > 0) SetPropW(control, TextSizeProperty, (HANDLE)1);
+    else RemovePropW(control, TextSizeProperty);
+    SendMessage(control, WM_SETFONT, (WPARAM)messageFont(size), TRUE);
+}
+
+void setNativeStacking(const std::vector<void*>& handles) {
+    for (size_t i = 1; i < handles.size(); ++i) {
+        HWND front = (HWND)handles[i - 1];
+        HWND behind = (HWND)handles[i];
+        if (::GetWindow(behind, GW_HWNDPREV) != front) {
+            SetWindowPos(behind, front, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        }
+    }
+}
+
+void redrawBehind(HWND control, RECT area) {
+    HWND hParent = GetParent(control);
+    MapWindowPoints(control, hParent, (POINT*)&area, 2);
+    RedrawWindow(hParent, &area, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW);
+}
+
+namespace {
+
+// Runs the handler its data points to after each WM_SIZE, which may destroy the window, so it runs from a copy. The
+// handler goes with the window.
+LRESULT CALLBACK SizeWatch(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam, UINT_PTR id, DWORD_PTR data) {
+    auto* resized = reinterpret_cast<std::function<void()>*>(data);
+    if (message == WM_NCDESTROY) {
+        RemoveWindowSubclass(hWnd, SizeWatch, id);
+        delete resized;
+        return DefSubclassProc(hWnd, message, wParam, lParam);
+    }
+    LRESULT result = DefSubclassProc(hWnd, message, wParam, lParam);
+    if (message == WM_SIZE) {
+        std::function<void()> handler = *resized;
+        handler();
+    }
+    return result;
+}
+
+} // namespace
+
+void watchNativeSize(void* handle, std::function<void()> resized) {
+    auto* data = new std::function<void()>(std::move(resized));
+    if (!SetWindowSubclass((HWND)handle, SizeWatch, 0, (DWORD_PTR)data)) delete data;
+}
+
+void setNativeBounds(void* handle, int left, int top, int width, int height) {
+    MoveWindow((HWND)handle, left, top, width, height, TRUE);
+}
+
+void getNativeSize(void* handle, int& width, int& height) {
+    RECT rect = {};
+    GetWindowRect((HWND)handle, &rect);
+    width = rect.right - rect.left;
+    height = rect.bottom - rect.top;
+}
+
 void quitMainLoop() {
     PostQuitMessage(0);
 }
@@ -74,7 +183,7 @@ void quitMainLoop() {
 void GuiModule::startPlatform() {
     WNDCLASSEXA wcex;
     wcex.cbSize = sizeof(WNDCLASSEXA);
-    wcex.style = CS_HREDRAW | CS_VREDRAW;
+    wcex.style = 0;
     wcex.lpfnWndProc = WndProc;
     wcex.cbClsExtra = 0;
     wcex.cbWndExtra = 0;

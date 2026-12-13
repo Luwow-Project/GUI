@@ -1,29 +1,48 @@
 #include <windows.h>
-#include "TextBox.h"
+#include <commctrl.h>
+#include "ControlNodes/TextBox.h"
 #include "Window.h"
 #include <stdexcept>
 #include <vector>
 
 namespace Luwow::Gui {
 
-TextBox::TextBox(const TextBoxDescriptor& descriptor, IWindow* parent) {
-    window = dynamic_cast<Window*>(parent);
-    if (!window) {
-        throw std::runtime_error("Parent window is not a Window");
+namespace {
+
+LRESULT CALLBACK EnterProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam, UINT_PTR id, DWORD_PTR data) {
+    (void)id;
+    if (message == WM_CHAR && wParam == VK_RETURN) return 0;
+    if (message == WM_KEYDOWN && wParam == VK_RETURN) {
+        reinterpret_cast<TextBox*>(data)->committed(true);
+        return 0;
     }
+    return DefSubclassProc(hWnd, message, wParam, lParam);
+}
 
-    id = window->registerControl(this);
+void notified(Control& control, UINT code) {
+    auto& textBox = static_cast<TextBox&>(control);
+    if (code == EN_CHANGE) textBox.textChanged();
+    else if (code == EN_KILLFOCUS) textBox.committed(false);
+}
 
-    HWND hParent = window->getHWND();
+} // namespace
+
+void TextBox::createNative(Control* parent, size_t position) {
+    (void)position;
+    window = Window::containing(*parent);
+
+    id = window->registerControl(*this, notified);
+
+    HWND hParent = hostOf(*parent);
     hEdit = CreateWindowExA(
         WS_EX_CLIENTEDGE,
         "EDIT",
-        descriptor.Text.c_str(),
-        WS_TABSTOP | WS_VISIBLE | WS_CHILD | ES_AUTOHSCROLL | ES_LEFT,
-        descriptor.Left,
-        descriptor.Top,
-        descriptor.Width,
-        descriptor.Height,
+        properties.Text.c_str(),
+        WS_TABSTOP | WS_VISIBLE | WS_CHILD | WS_CLIPSIBLINGS | ES_AUTOHSCROLL | ES_LEFT,
+        properties.Left,
+        properties.Top,
+        properties.Width,
+        properties.Height,
         hParent,
         (HMENU)(UINT_PTR)id,
         (HINSTANCE)GetWindowLongPtr(hParent, GWLP_HINSTANCE),
@@ -33,11 +52,18 @@ TextBox::TextBox(const TextBoxDescriptor& descriptor, IWindow* parent) {
         window->unregisterControl(id);
         throw std::runtime_error("Failed to create text box");
     }
+    SetWindowSubclass(hEdit, EnterProc, 0, (DWORD_PTR)this);
 }
 
-TextBox::~TextBox() {
+void TextBox::destroyNative() {
     window->unregisterControl(id);
-    if (window->isOpen()) DestroyWindow(hEdit);
+    if (!window->isOpen()) return;
+    RemoveWindowSubclass(hEdit, EnterProc, 0);
+    destroyControl(hEdit);
+}
+
+void* TextBox::getNativeHandle() const {
+    return hEdit;
 }
 
 void TextBox::setText(const std::string& text) {

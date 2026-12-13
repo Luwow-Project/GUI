@@ -1,26 +1,24 @@
 #include <windows.h>
-#include "TextLabel.h"
+#include "ControlNodes/TextLabel.h"
 #include "Window.h"
 #include <stdexcept>
 
 namespace Luwow::Gui {
 
-TextLabel::TextLabel(const TextLabelDescriptor& descriptor, IWindow* parent) {
-    window = dynamic_cast<Window*>(parent);
-    if (!window) {
-        throw std::runtime_error("Parent window is not a Window");
-    }
+void TextLabel::createNative(Control* parent, size_t position) {
+    (void)position;
+    window = Window::containing(*parent);
 
-    HWND hParent = window->getHWND();
+    HWND hParent = hostOf(*parent);
     hLabel = CreateWindowExA(
-        0,
+        WS_EX_TRANSPARENT,
         "STATIC",
-        descriptor.Text.c_str(),
-        WS_VISIBLE | WS_CHILD | SS_LEFT,
-        descriptor.Left,
-        descriptor.Top,
-        descriptor.Width,
-        descriptor.Height,
+        properties.Text.c_str(),
+        WS_VISIBLE | WS_CHILD | WS_CLIPSIBLINGS | SS_LEFT,
+        properties.Left,
+        properties.Top,
+        properties.Width,
+        properties.Height,
         hParent,
         NULL,
         (HINSTANCE)GetWindowLongPtr(hParent, GWLP_HINSTANCE),
@@ -31,12 +29,21 @@ TextLabel::TextLabel(const TextLabelDescriptor& descriptor, IWindow* parent) {
     }
 }
 
-TextLabel::~TextLabel() {
-    if (window->isOpen()) DestroyWindow(hLabel);
+void TextLabel::destroyNative() {
+    if (window->isOpen()) destroyControl(hLabel);
+}
+
+void* TextLabel::getNativeHandle() const {
+    return hLabel;
 }
 
 void TextLabel::setText(const std::string& text) {
-    if (window->isOpen()) SetWindowTextA(hLabel, text.c_str());
+    if (!window->isOpen()) return;
+    SetWindowTextA(hLabel, text.c_str());
+    // It draws no background, so what's behind it is drawn again for the old text to go
+    RECT rect = {};
+    GetClientRect(hLabel, &rect);
+    redrawBehind(hLabel, rect);
 }
 
 void TextLabel::setBounds(int left, int top, int width, int height) {

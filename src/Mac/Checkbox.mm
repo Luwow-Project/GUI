@@ -1,6 +1,6 @@
 #import <Cocoa/Cocoa.h>
 
-#include "Checkbox.h"
+#include "ControlNodes/Checkbox.h"
 #include "Window.h"
 #include <stdexcept>
 
@@ -11,29 +11,25 @@
 @implementation LuwowCheckboxTarget
 - (void)toggled:(id)sender {
     (void)sender;
-    if (self.cppCheckbox && self.cppCheckbox->onCommand) self.cppCheckbox->onCommand();
+    if (self.cppCheckbox) self.cppCheckbox->toggled();
 }
 @end
 
 namespace Luwow::Gui {
 
-Checkbox::Checkbox(const CheckboxDescriptor& descriptor, IWindow* parent) {
-    window = dynamic_cast<Window*>(parent);
-    if (!window) {
-        throw std::runtime_error("Parent window is not a Window");
-    }
-
-    NSView* contentView = (__bridge NSView*)window->getNativeContentView();
+void Checkbox::createNative(Control* parent, size_t position) {
+    (void)position;
+    NSView* contentView = (__bridge NSView*)contentViewOf(*parent);
     if (!contentView) {
         throw std::runtime_error("Parent window has no content view");
     }
 
     @autoreleasepool {
-        NSRect frame = NSMakeRect(descriptor.Left, descriptor.Top, descriptor.Width, descriptor.Height);
+        NSRect frame = NSMakeRect(properties.Left, properties.Top, properties.Width, properties.Height);
         NSButton* button = [[NSButton alloc] initWithFrame:frame];
         [button setButtonType:NSButtonTypeSwitch];
-        [button setTitle:[NSString stringWithUTF8String:descriptor.Caption.c_str()]];
-        [button setState:descriptor.Checked ? NSControlStateValueOn : NSControlStateValueOff];
+        [button setTitle:[NSString stringWithUTF8String:properties.Caption.c_str()]];
+        [button setState:properties.Checked ? NSControlStateValueOn : NSControlStateValueOff];
 
         LuwowCheckboxTarget* target = [[LuwowCheckboxTarget alloc] init];
         target.cppCheckbox = this;
@@ -45,9 +41,10 @@ Checkbox::Checkbox(const CheckboxDescriptor& descriptor, IWindow* parent) {
         nativeButton = (__bridge_retained void*)button;
         nativeTarget = (__bridge_retained void*)target;
     }
+    fitView(nativeButton);
 }
 
-Checkbox::~Checkbox() {
+void Checkbox::destroyNative() {
     @autoreleasepool {
         if (nativeButton) {
             NSButton* button = (__bridge NSButton*)nativeButton;
@@ -67,9 +64,14 @@ Checkbox::~Checkbox() {
     }
 }
 
+void* Checkbox::getNativeHandle() const {
+    return nativeButton;
+}
+
 void Checkbox::setCaption(const std::string& caption) {
     NSButton* button = (__bridge NSButton*)nativeButton;
     [button setTitle:[NSString stringWithUTF8String:caption.c_str()]];
+    fitView(nativeButton);
 }
 
 void Checkbox::setChecked(bool checked) {
@@ -85,6 +87,7 @@ bool Checkbox::isChecked() const {
 void Checkbox::setBounds(int left, int top, int width, int height) {
     NSButton* button = (__bridge NSButton*)nativeButton;
     [button setFrame:NSMakeRect(left, top, width, height)];
+    fitView(nativeButton);
 }
 
 } // namespace Luwow::Gui

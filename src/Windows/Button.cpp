@@ -1,28 +1,34 @@
 #include <windows.h>
-#include "Button.h"
+#include "ControlNodes/Button.h"
 #include "Window.h"
 #include <stdexcept>
 
 namespace Luwow::Gui {
 
-Button::Button(const ButtonDescriptor& descriptor, IWindow* parent) {
-    window = dynamic_cast<Window*>(parent);
-    if (!window) {
-        throw std::runtime_error("Parent window is not a Window");
-    }
+namespace {
 
-    id = window->registerControl(this);
+void notified(Control& control, UINT code) {
+    if (code == BN_CLICKED) static_cast<Button&>(control).pressed();
+}
 
-    HWND hParent = window->getHWND();
+} // namespace
+
+void Button::createNative(Control* parent, size_t position) {
+    (void)position;
+    window = Window::containing(*parent);
+
+    id = window->registerControl(*this, notified);
+
+    HWND hParent = hostOf(*parent);
     hButton = CreateWindowExA(
         0,
         "BUTTON",
-        descriptor.Caption.c_str(),
-        WS_TABSTOP | WS_VISIBLE | WS_CHILD | BS_DEFPUSHBUTTON,
-        descriptor.Left,
-        descriptor.Top,
-        descriptor.Width,
-        descriptor.Height,
+        properties.Caption.c_str(),
+        WS_TABSTOP | WS_VISIBLE | WS_CHILD | WS_CLIPSIBLINGS | BS_DEFPUSHBUTTON,
+        properties.Left,
+        properties.Top,
+        properties.Width,
+        properties.Height,
         hParent,
         (HMENU)(UINT_PTR)id,
         (HINSTANCE)GetWindowLongPtr(hParent, GWLP_HINSTANCE),
@@ -34,9 +40,13 @@ Button::Button(const ButtonDescriptor& descriptor, IWindow* parent) {
     }
 }
 
-Button::~Button() {
+void Button::destroyNative() {
     window->unregisterControl(id);
-    if (window->isOpen()) DestroyWindow(hButton);
+    if (window->isOpen()) destroyControl(hButton);
+}
+
+void* Button::getNativeHandle() const {
+    return hButton;
 }
 
 void Button::setCaption(const std::string& caption) {

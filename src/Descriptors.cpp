@@ -1,6 +1,7 @@
 #include "Descriptors.h"
 #include "lua.h"
 #include "lualib.h"
+#include <cmath>
 #include <cstring>
 
 namespace Luwow::Gui {
@@ -11,8 +12,8 @@ bool readPair(lua_State* L, int index, int& first, int& second) {
     lua_rawgeti(L, index < 0 ? index - 1 : index, 2);
     bool numbers = lua_isnumber(L, -2) && lua_isnumber(L, -1);
     if (numbers) {
-        first = (int)lua_tonumber(L, -2);
-        second = (int)lua_tonumber(L, -1);
+        first = (int)std::lround(lua_tonumber(L, -2));
+        second = (int)std::lround(lua_tonumber(L, -1));
     }
     lua_pop(L, 2);
     return numbers;

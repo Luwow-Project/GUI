@@ -3,25 +3,33 @@
 #include "Control.h"
 #include "Property.h"
 
-namespace Luwow::Gui::ControlNode {
+namespace Luwow::Gui {
 
 // A push button in a window
-class Button : public Control {
+class Button final : public Control, public NativeButton {
 public:
     static constexpr const char* TypeName = "Button";
-    static const Properties<Button>& GetProperties();
+    static const std::vector<Property<Button>>& GetProperties();
 
-    using Control::Control;
     const char* typeName() const override { return TypeName; }
     void pushHandle(lua_State* L) override;
-    const char* commandEvent() const override { return "OnPressed"; }
-    ICommandControl* commandControl() override { return native.get(); }
+    std::vector<const char*> events() const override { return { "OnPressed" }; }
+    const DefaultDescriptor* defaultDescriptor() const override { return &properties; }
     void readProperties(lua_State* L, int index) override;
-    void createNative(lua_State* L, Control* parent, size_t position) override;
-    void destroyNative() override { native.reset(); }
 
     ButtonDescriptor properties;
-    std::unique_ptr<IButton> native;
+
+    // Its native control's, which the platform defines
+    void createNative(Control* parent, size_t position) override;
+    void destroyNative() override;
+    void* getNativeHandle() const override;
+    void setBounds(int left, int top, int width, int height) override;
+
+    // The platform's
+    void setCaption(const std::string& caption);
+
+    // For the platform: the user pressed it
+    void pressed() { fireFromNative(*this, "OnPressed"); }
 };
 
-} // namespace Luwow::Gui::ControlNode
+} // namespace Luwow::Gui

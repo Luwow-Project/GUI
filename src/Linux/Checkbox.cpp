@@ -1,33 +1,33 @@
-#include "Checkbox.h"
+#include "ControlNodes/Checkbox.h"
 #include "Mnemonic.h"
 #include "Window.h"
 
-#include <stdexcept>
+#include <gtkmm/checkbutton.h>
 
 namespace Luwow::Gui {
 
-Checkbox::Checkbox(const CheckboxDescriptor& descriptor, IWindow* parent) {
-    window = dynamic_cast<Window*>(parent);
-    if (!window) {
-        throw std::runtime_error("Parent window is not a Window");
+void Checkbox::createNative(Control* parent, size_t position) {
+    (void)position;
+    check = Gtk::manage(new Gtk::CheckButton(windowsMnemonicToGtk(properties.Caption), true));
+    check->set_active(properties.Checked);
+    if (properties.Width > 0 && properties.Height > 0) {
+        check->set_size_request(properties.Width, properties.Height);
     }
-
-    check = Gtk::manage(new Gtk::CheckButton(windowsMnemonicToGtk(descriptor.Caption), true));
-    check->set_active(descriptor.Checked);
-    if (descriptor.Width > 0 && descriptor.Height > 0) {
-        check->set_size_request(descriptor.Width, descriptor.Height);
-    }
-    window->getFixed()->put(*check, descriptor.Left, descriptor.Top);
+    areaOf(*parent)->put(*check, properties.Left, properties.Top);
     check->show();
 
-    toggled = check->signal_toggled().connect([this] {
-        if (!updating && onCommand) onCommand();
+    toggledConnection = check->signal_toggled().connect([this] {
+        if (!updating) toggled();
     });
 }
 
-Checkbox::~Checkbox() {
-    toggled.disconnect();
+void Checkbox::destroyNative() {
+    toggledConnection.disconnect();
     delete check;
+}
+
+void* Checkbox::getNativeHandle() const {
+    return check->gobj();
 }
 
 void Checkbox::setCaption(const std::string& caption) {
@@ -45,7 +45,7 @@ bool Checkbox::isChecked() const {
 }
 
 void Checkbox::setBounds(int left, int top, int width, int height) {
-    window->getFixed()->move(*check, left, top);
+    moveWidget(*check, left, top);
     if (width > 0 && height > 0) {
         check->set_size_request(width, height);
     }

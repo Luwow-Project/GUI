@@ -1,19 +1,13 @@
 #pragma once
 
-#include "IGuiModule.h"
+#include "ControlNodes/Menu.h"
+#include "ControlNodes/MenuBar.h"
 
 namespace Luwow::Gui {
 
-class MenuBar : public IMenuBar {
-public:
-    explicit MenuBar(IWindow* parent);
-    ~MenuBar() override;
-    void* getNativeHandle() const override { return nativeMainMenu; }
+// A menu whose items were made, put in at the index among its menus
+void insertMenu(MenuBar& bar, size_t index, Menu& menu);
 
-    void insertMenu(size_t index, IMenu* menu) override;
-
-private:
-    void* nativeMainMenu = nullptr;
-};
+void* defaultMainMenu();
 
 } // namespace Luwow::Gui

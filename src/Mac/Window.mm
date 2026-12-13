@@ -1,6 +1,7 @@
 #import <Cocoa/Cocoa.h>
 
 #include "Window.h"
+#include "MenuBar.h"
 #include <stdexcept>
 #include <string>
 #include "lua.h"
@@ -15,6 +16,24 @@
 }
 @end
 
+namespace Luwow::Gui {
+namespace {
+
+// The window is closing, by close() or the user.
+void willClose(Window& window) {
+    if (!window.open) return;
+    window.open = false;
+    bool wasShown = window.shown;
+    if (wasShown) {
+        window.shown = false;
+        windowClosed();
+    }
+    window.closed(wasShown);
+}
+
+} // namespace
+} // namespace Luwow::Gui
+
 @interface LuwowWindowDelegate : NSObject <NSWindowDelegate>
 @property (nonatomic, assign) Luwow::Gui::Window* owner;
 @end
@@ -22,7 +41,8 @@
 @implementation LuwowWindowDelegate
 - (void)windowWillClose:(NSNotification*)notification {
     (void)notification;
-    if (self.owner) self.owner->willClose();
+    if (self.owner) Luwow::Gui::willClose(*self.owner);
+    Luwow::Gui::showKeyWindowMenu();
 }
 
 - (void)windowDidMove:(NSNotification*)notification {
@@ -34,21 +54,36 @@
     (void)notification;
     if (self.owner) self.owner->boundsChanged();
 }
+
+- (void)windowDidBecomeKey:(NSNotification*)notification {
+    (void)notification;
+    Luwow::Gui::showKeyWindowMenu();
+}
 @end
 
 namespace Luwow::Gui {
 
-Window::Window(const WindowDescriptor& descriptor) {
+void* contentViewOf(Control& parent) {
+    if (auto* window = dynamic_cast<Window*>(&parent)) {
+        NSWindow* w = (__bridge NSWindow*)window->nativeWindow;
+        return w ? (__bridge void*)[w contentView] : nullptr;
+    }
+    return parent.getNativeHandle();
+}
+
+void Window::createNative(Control* parent, size_t position) {
+    (void)parent;
+    (void)position;
     @autoreleasepool {
         NSScreen* screen = [NSScreen mainScreen];
         NSRect screenFrame = [screen frame];
-        CGFloat y = NSHeight(screenFrame) - descriptor.Top - descriptor.Height;
-        NSRect frame = NSMakeRect(descriptor.Left, y, descriptor.Width, descriptor.Height);
+        CGFloat y = NSHeight(screenFrame) - properties.Top - properties.Height;
+        NSRect frame = NSMakeRect(properties.Left, y, properties.Width, properties.Height);
 
         NSWindowStyleMask style = NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable
             | NSWindowStyleMaskResizable;
         NSWindow* window = [[NSWindow alloc] initWithContentRect:frame styleMask:style backing:NSBackingStoreBuffered defer:NO];
-        [window setTitle:[NSString stringWithUTF8String:descriptor.Title.c_str()]];
+        [window setTitle:[NSString stringWithUTF8String:properties.Title.c_str()]];
         [window setReleasedWhenClosed:NO];
 
         NSRect contentBounds = [[window contentView] bounds];
@@ -62,16 +97,17 @@ Window::Window(const WindowDescriptor& descriptor) {
         nativeWindow = (__bridge_retained void*)window;
         nativeDelegate = (__bridge_retained void*)delegate;
     }
+    opened();
 }
 
-Window::~Window() {
+void Window::destroyNative() {
     @autoreleasepool {
         if (nativeDelegate) {
             ((__bridge LuwowWindowDelegate*)nativeDelegate).owner = nullptr;
         }
         if (nativeWindow && open) {
             [(__bridge NSWindow*)nativeWindow close];
-            willClose();
+            willClose(*this);
         }
         if (nativeDelegate) {
             id delegate = (__bridge_transfer id)nativeDelegate;
@@ -86,26 +122,48 @@ Window::~Window() {
     }
 }
 
+
 void Window::show() {
+    if (!open) return; // A closed window's native window may be gone already
     NSWindow* w = (__bridge NSWindow*)nativeWindow;
     if (!w) {
         throw std::runtime_error("Window not found");
-    }
-    if (!open) {
-        return;
     }
     if (!shown) {
         shown = true;
         windowShown();
     }
     [w makeKeyAndOrderFront:nil];
+    showKeyWindowMenu();
 }
 
-void Window::willClose() {
-    open = false;
-    if (shown) {
-        shown = false;
-        windowClosed();
+void* Window::getNativeHandle() const {
+    return nativeWindow;
+}
+
+bool Window::isOpen() const {
+    return open;
+}
+
+void setMenu(Window& window, void* menu) {
+    window.nativeMenu = menu;
+    showKeyWindowMenu();
+}
+
+void showKeyWindowMenu() {
+    @autoreleasepool {
+        NSMutableArray<NSWindow*>* candidates = [NSMutableArray array];
+        if ([NSApp keyWindow]) [candidates addObject:[NSApp keyWindow]];
+        [candidates addObjectsFromArray:[NSApp orderedWindows]];
+        Window* chosen = nullptr;
+        for (NSWindow* w in candidates) {
+            id delegate = [w delegate];
+            if (![delegate isKindOfClass:[LuwowWindowDelegate class]]) continue;
+            Window* owner = ((LuwowWindowDelegate*)delegate).owner;
+            if (owner && owner->isOpen() && owner->nativeMenu) { chosen = owner; break; }
+        }
+        NSMenu* menu = (__bridge NSMenu*)(chosen ? chosen->nativeMenu : defaultMainMenu());
+        if ([NSApp mainMenu] != menu) [NSApp setMainMenu:menu];
     }
 }
 
@@ -115,7 +173,7 @@ void Window::close() {
         return;
     }
     [w close];
-    willClose();
+    willClose(*this);
 }
 
 void Window::setTitle(const std::string& title) {
@@ -152,12 +210,14 @@ void Window::getBounds(int& left, int& top, int& width, int& height) const {
     top = (int)(NSHeight(screenFrame) - NSMaxY(content));
 }
 
-void* Window::getNativeContentView() const {
+void Window::getContentSize(int& width, int& height) const {
     NSWindow* w = (__bridge NSWindow*)nativeWindow;
-    if (!w) {
-        return nullptr;
+    if (!w || !open) {
+        return;
     }
-    return (__bridge void*)[w contentView];
+    NSSize size = [[w contentView] frame].size;
+    width = (int)size.width;
+    height = (int)size.height;
 }
 
 } // namespace Luwow::Gui

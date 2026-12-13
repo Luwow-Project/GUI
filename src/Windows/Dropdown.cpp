@@ -1,5 +1,5 @@
 #include <windows.h>
-#include "Dropdown.h"
+#include "ControlNodes/Dropdown.h"
 #include "Window.h"
 #include <stdexcept>
 
@@ -10,26 +10,28 @@ namespace {
 // A combo box's height takes in its list, so the list opens this far below the height asked for
 constexpr int ListHeight = 200;
 
+void notified(Control& control, UINT code) {
+    if (code == CBN_SELCHANGE) static_cast<Dropdown&>(control).selectionChanged();
+}
+
 } // namespace
 
-Dropdown::Dropdown(const DropdownDescriptor& descriptor, IWindow* parent) {
-    window = dynamic_cast<Window*>(parent);
-    if (!window) {
-        throw std::runtime_error("Parent window is not a Window");
-    }
+void Dropdown::createNative(Control* parent, size_t position) {
+    (void)position;
+    window = Window::containing(*parent);
 
-    id = window->registerControl(this);
+    id = window->registerControl(*this, notified);
 
-    HWND hParent = window->getHWND();
+    HWND hParent = hostOf(*parent);
     hCombo = CreateWindowExA(
         0,
         "COMBOBOX",
         "",
-        WS_TABSTOP | WS_VISIBLE | WS_CHILD | WS_VSCROLL | CBS_DROPDOWNLIST,
-        descriptor.Left,
-        descriptor.Top,
-        descriptor.Width,
-        descriptor.Height + ListHeight,
+        WS_TABSTOP | WS_VISIBLE | WS_CHILD | WS_CLIPSIBLINGS | WS_VSCROLL | CBS_DROPDOWNLIST,
+        properties.Left,
+        properties.Top,
+        properties.Width,
+        properties.Height + ListHeight,
         hParent,
         (HMENU)(UINT_PTR)id,
         (HINSTANCE)GetWindowLongPtr(hParent, GWLP_HINSTANCE),
@@ -39,13 +41,17 @@ Dropdown::Dropdown(const DropdownDescriptor& descriptor, IWindow* parent) {
         window->unregisterControl(id);
         throw std::runtime_error("Failed to create dropdown");
     }
-    setItems(descriptor.Items);
-    setSelected(descriptor.SelectedIndex - 1);
+    setItems(properties.Items);
+    setSelected(properties.SelectedIndex - 1);
 }
 
-Dropdown::~Dropdown() {
+void Dropdown::destroyNative() {
     window->unregisterControl(id);
-    if (window->isOpen()) DestroyWindow(hCombo);
+    if (window->isOpen()) destroyControl(hCombo);
+}
+
+void* Dropdown::getNativeHandle() const {
+    return hCombo;
 }
 
 void Dropdown::setItems(const std::vector<std::string>& items) {

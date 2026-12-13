@@ -1,25 +1,11 @@
 #pragma once
 
-#include "IGuiModule.h"
+#include "ControlNodes/Menu.h"
+#include "ControlNodes/MenuItem.h"
 
 namespace Luwow::Gui {
 
-// A menu of the menu bar: a submenu of items, shown through its item in the bar
-class Menu : public IMenu {
-public:
-    explicit Menu(const MenuDescriptor& descriptor);
-    ~Menu() override;
-    void* getNativeHandle() const override { return nativeSubmenu; }
-
-    void setTitle(const std::string& title) override;
-    void insertItem(size_t index, IMenuItem* item) override;
-
-    // The NSMenuItem the bar shows the menu with
-    void* getNativeTopItem() const { return nativeTopItem; }
-
-private:
-    void* nativeSubmenu = nullptr;
-    void* nativeTopItem = nullptr;
-};
+// An item whose NSMenuItem was made, put in at the index among its items
+void insertItem(Menu& menu, size_t index, MenuItem& item);
 
 } // namespace Luwow::Gui

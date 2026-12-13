@@ -1,36 +1,40 @@
-#include "TextBox.h"
+#include "ControlNodes/TextBox.h"
 #include "Window.h"
 
-#include <stdexcept>
+#include <gtkmm/entry.h>
 
 namespace Luwow::Gui {
 
-TextBox::TextBox(const TextBoxDescriptor& descriptor, IWindow* parent) {
-    window = dynamic_cast<Window*>(parent);
-    if (!window) {
-        throw std::runtime_error("Parent window is not a Window");
-    }
-
+void TextBox::createNative(Control* parent, size_t position) {
+    (void)position;
     entry = Gtk::manage(new Gtk::Entry());
-    entry->set_text(descriptor.Text);
-    if (descriptor.Width > 0 && descriptor.Height > 0) {
-        entry->set_size_request(descriptor.Width, descriptor.Height);
+    entry->set_width_chars(0);
+    entry->set_text(properties.Text);
+    if (properties.Width > 0 && properties.Height > 0) {
+        entry->set_size_request(properties.Width, properties.Height);
     }
-    window->getFixed()->put(*entry, descriptor.Left, descriptor.Top);
+    areaOf(*parent)->put(*entry, properties.Left, properties.Top);
     entry->show();
 
     changed = entry->signal_changed().connect([this] {
-        if (!updating && onTextChanged) onTextChanged();
+        if (!updating) textChanged();
     });
-    scrolled = entry->property_scroll_offset().signal_changed().connect([this] {
-        if (onScrolled) onScrolled();
+    activated = entry->signal_activate().connect([this] { committed(true); });
+    focusLeft = entry->signal_focus_out_event().connect([this](GdkEventFocus*) {
+        committed(false);
+        return false;
     });
 }
 
-TextBox::~TextBox() {
+void TextBox::destroyNative() {
     changed.disconnect();
-    scrolled.disconnect();
+    activated.disconnect();
+    focusLeft.disconnect();
     delete entry;
+}
+
+void* TextBox::getNativeHandle() const {
+    return entry->gobj();
 }
 
 void TextBox::setText(const std::string& text) {
@@ -44,7 +48,7 @@ std::string TextBox::getText() const {
 }
 
 void TextBox::setBounds(int left, int top, int width, int height) {
-    window->getFixed()->move(*entry, left, top);
+    moveWidget(*entry, left, top);
     if (width > 0 && height > 0) {
         entry->set_size_request(width, height);
     }

@@ -6,17 +6,25 @@
 #include "TextArea.h"
 #include "Dropdown.h"
 #include "Checkbox.h"
+#include "ListView.h"
+#include "Panel.h"
+#include "SplitView.h"
+#include "ProgressBar.h"
+#include "Ribbon.h"
 #include "MenuBar.h"
 #include "Menu.h"
 #include "MenuItem.h"
 #include "Handle.h"
+#include "Errors.h"
 #include "ILuauHost.h"
 #include "SignalCore.h"
 #include "lua.h"
 #include "lualib.h"
 
 #include <algorithm>
+#include <optional>
 #include <cmath>
+#include <vector>
 
 namespace Luwow::Gui {
 
@@ -31,43 +39,32 @@ IGuiModule* guiModule = nullptr;
 const char* const CacheKey = "Luwow.Gui.Controls";
 
 // In the order they're registered
-// The ControlNodes, and what's done with each of them in turn
-template <typename... ControlNodes>
+// The kinds of control, and what's done with each of them in turn
+template <typename... Kinds>
 struct ControlTypes {
     // A control of the descriptor Type, without its native control yet, nullptr for an unknown Type
-    static std::shared_ptr<Control> make(const std::string& type, IGuiModule* gui) {
+    static std::shared_ptr<Control> make(const std::string& type) {
         std::shared_ptr<Control> control;
-        ((control = !control && type == ControlNodes::TypeName ? std::make_shared<ControlNodes>(gui) : control), ...);
+        ((control = !control && type == Kinds::TypeName ? std::make_shared<Kinds>() : control), ...);
         return control;
     }
 
     static std::shared_ptr<Control> fromHandle(lua_State* L, int index) {
         std::shared_ptr<Control> control;
-        ((control = control ? control : Handle<ControlNodes>::ControlAt(L, index)), ...);
+        ((control = control ? control : Handle<Kinds>::ControlAt(L, index)), ...);
         return control;
     }
 
-    static IControl* nativeOf(Control& control) {
-        IControl* native = nullptr;
-        std::string type = control.typeName();
-        ((native = !native && type == ControlNodes::TypeName ? static_cast<ControlNodes&>(control).native.get() : native), ...);
-        return native;
-    }
-
-    static bool has(const std::string& type) {
-        return ((type == ControlNodes::TypeName) || ...);
-    }
-
     static void registerHandles(lua_State* L) {
-        (Handle<ControlNodes>::Register(L), ...);
+        (Handle<Kinds>::Register(L), ...);
     }
 
     // "A, B or C"
     static std::string names() {
-        const char* list[] = { ControlNodes::TypeName... };
+        const char* list[] = { Kinds::TypeName... };
         std::string names;
-        for (size_t i = 0; i < sizeof...(ControlNodes); ++i) {
-            if (i > 0) names += i + 1 == sizeof...(ControlNodes) ? " or " : ", ";
+        for (size_t i = 0; i < sizeof...(Kinds); ++i) {
+            if (i > 0) names += i + 1 == sizeof...(Kinds) ? " or " : ", ";
             names += list[i];
         }
         return names;
@@ -75,16 +72,23 @@ struct ControlTypes {
 };
 
 using AllControlTypes = ControlTypes<
-    ControlNode::Window,
-    ControlNode::Button,
-    ControlNode::TextLabel,
-    ControlNode::TextBox,
-    ControlNode::TextArea,
-    ControlNode::Dropdown,
-    ControlNode::Checkbox,
-    ControlNode::MenuBar,
-    ControlNode::Menu,
-    ControlNode::MenuItem
+    Window,
+    Button,
+    TextLabel,
+    TextBox,
+    TextArea,
+    Dropdown,
+    Checkbox,
+    ListView,
+    Panel,
+    SplitView,
+    ProgressBar,
+    Ribbon,
+    RibbonTab,
+    RibbonGroup,
+    MenuBar,
+    Menu,
+    MenuItem
 >;
 
 void releaseSignals(lua_State* L, Control& control) {
@@ -104,41 +108,78 @@ void destroyTree(lua_State* L, Control& control) {
         (*it)->parent = nullptr;
     }
     control.children.clear();
-    control.destroyNative();
+    if (control.created) {
+        control.destroyNative();
+        control.created = false;
+    }
     releaseSignals(L, control);
     control.alive = false;
 }
 
-std::shared_ptr<Control> readControlTree(lua_State* L, int index, IGuiModule* gui, Control* parent, size_t position, const char* key = nullptr);
+std::shared_ptr<Control> readControlTree(lua_State* L, int index, Control* parent, size_t position, const char* key = nullptr);
 
 // Raises why child can't go under parent: a kind parent doesn't take, a name a sibling has, or a closed
 // window
 void checkCanAdd(lua_State* L, Control& parent, const Control& child, const std::string& name) {
     std::string refusal = parent.refuseChild(child);
-    if (!refusal.empty()) luaL_error(L, "%s", refusal.c_str());
+    if (!refusal.empty()) luaL_error(L, "%s%s", refusal.c_str(), DescriptorPath::suffix().c_str());
     if (!name.empty() && childNamed(parent, name.c_str())) {
-        luaL_error(L, "the %s already has a child named '%s'", parent.typeName(), name.c_str());
+        luaL_error(L, "the %s already has a child named '%s'%s", parent.typeName(), name.c_str(), DescriptorPath::suffix().c_str());
     }
-    if (ControlNode::Window::isClosed(parent)) {
+    if (Window::isClosed(parent)) {
         luaL_error(L, "can't add a %s to a closed window", child.typeName());
     }
 }
 
+// Stacks the native controls of a control's children in their order, the first in front.
+void stackNatives(Control& parent) {
+    if (dynamic_cast<SplitView*>(&parent)) return;
+    std::vector<void*> handles;
+    for (const std::shared_ptr<Control>& child : parent.children) {
+        if (child->defaultDescriptor() && child->created) handles.push_back(child->getNativeHandle());
+    }
+    if (handles.size() > 1) setNativeStacking(handles);
+}
+
+void watchAbsoluteSize(Control& control, void* handle) {
+    getNativeSize(handle, control.absoluteWidth, control.absoluteHeight);
+    std::weak_ptr<Control> weak = control.shared_from_this();
+    watchNativeSize(handle, [weak] {
+        std::shared_ptr<Control> control = weak.lock();
+        void* handle = control && control->alive ? nativeHandle(*control) : nullptr;
+        if (!handle) return;
+
+        int width = 0;
+        int height = 0;
+        getNativeSize(handle, width, height);
+
+        if (width == control->absoluteWidth && height == control->absoluteHeight) return;
+        control->absoluteWidth = width;
+        control->absoluteHeight = height;
+
+        fireFromNative(*control, "Changed:AbsoluteSize", [width, height](lua_State* L) {
+            pushPair(L, width, height);
+            return 1;
+        });
+    });
+}
+
 // Makes the native controls of the control's tree, the control's at position among its parent's children
 void createNatives(lua_State* L, Control& control, size_t position) {
-    control.createNative(L, control.parent, position);
-    if (const char* event = control.commandEvent()) {
-        std::weak_ptr<Control> weak = control.shared_from_this();
-        control.commandControl()->onCommand = [weak, event] {
-            std::shared_ptr<Control> control = weak.lock();
-            if (!control || !control->alive || !luauHost) return;
-            Luwow::Engine::StateLock lock(luauHost);
-            fireSignal(luauHost->getMainState(), *control, event, 0);
-        };
+    control.createNative(control.parent, position);
+    control.created = true;
+    if (const DefaultDescriptor* state = control.defaultDescriptor()) {
+        void* handle = control.getNativeHandle();
+        if (!state->Visible) setNativeVisible(handle, false);
+        if (!state->Enabled) setNativeEnabled(handle, false);
+        if (state->TextSize > 0) setNativeTextSize(handle, state->TextSize);
+        watchAbsoluteSize(control, handle);
     }
     for (size_t i = 0; i < control.children.size(); ++i) {
         createNatives(L, *control.children[i], i);
     }
+    stackNatives(control);
+    control.childrenChanged();
 }
 
 // Takes a control that failed partway away again
@@ -154,10 +195,14 @@ void discard(lua_State* L, const std::shared_ptr<Control>& control) {
 
 // Makes the native controls of a window's tree, or of a tree just put in an open window
 void createNativesInWindow(lua_State* L, const std::shared_ptr<Control>& control, size_t position) {
-    bool window = dynamic_cast<ControlNode::Window*>(control.get()) != nullptr;
-    if (!window && !(control->parent && ControlNode::Window::containing(*control->parent))) return;
+    bool window = dynamic_cast<Window*>(control.get()) != nullptr;
+    if (!window && !(control->parent && Window::containing(*control->parent))) return;
     try {
         createNatives(L, *control, position);
+        if (control->parent) {
+            stackNatives(*control->parent);
+            control->parent->childrenChanged();
+        }
     } catch (...) {
         discard(L, control);
         throw;
@@ -166,11 +211,11 @@ void createNativesInWindow(lua_State* L, const std::shared_ptr<Control>& control
 
 // Builds a control's Children table at index: an array of descriptors with optional Names, and descriptors
 // keyed by their names. They're ordered by Order, then the array's in its order, then the keyed by name.
-void readChildren(lua_State* L, int index, IGuiModule* gui, Control& control) {
+void readChildren(lua_State* L, int index, Control& control) {
     index = lua_absindex(L, index);
     const char* type = control.typeName();
     if (!lua_istable(L, index)) {
-        luaL_error(L, "a %s's Children must be a table of descriptors", type);
+        luaL_error(L, "a %s's Children must be a table of descriptors, got %s%s", type, describeValue(L, index).c_str(), DescriptorPath::suffix().c_str());
     }
 
     struct Entry {
@@ -202,7 +247,8 @@ void readChildren(lua_State* L, int index, IGuiModule* gui, Control& control) {
         } else {
             double key = lua_type(L, -2) == LUA_TNUMBER ? lua_tonumber(L, -2) : 0;
             if (key != std::floor(key) || key < 1 || key > count) {
-                luaL_error(L, "a %s's Children must be an array, or keyed by the children's names", type);
+                luaL_error(L, "a %s's Children must be an array, or keyed by the children's names, got the key %s%s", type,
+                    describeValue(L, -2).c_str(), DescriptorPath::suffix().c_str());
             }
         }
         lua_pop(L, 1);
@@ -217,38 +263,86 @@ void readChildren(lua_State* L, int index, IGuiModule* gui, Control& control) {
 
     for (const Entry& entry : entries) {
         if (entry.position > 0) {
+            DescriptorPath step("Children[" + std::to_string(entry.position) + "]");
             lua_rawgeti(L, index, entry.position);
-            readControlTree(L, -1, gui, &control, control.children.size());
+            readControlTree(L, -1, &control, control.children.size());
         } else {
+            DescriptorPath step("Children." + entry.key);
             lua_pushlstring(L, entry.key.data(), entry.key.size());
             lua_rawget(L, index);
-            readControlTree(L, -1, gui, &control, control.children.size(), entry.key.c_str());
+            readControlTree(L, -1, &control, control.children.size(), entry.key.c_str());
         }
         lua_pop(L, 1);
     }
 }
 
 // The control of a descriptor's Type, without its native control yet
-std::shared_ptr<Control> makeControl(lua_State* L, const std::string& type, IGuiModule* gui) {
-    if (std::shared_ptr<Control> control = AllControlTypes::make(type, gui)) return control;
-    luaL_error(L, "unknown descriptor Type '%s', expected %s", type.c_str(), AllControlTypes::names().c_str());
+std::shared_ptr<Control> makeControl(lua_State* L, const std::string& type) {
+    if (std::shared_ptr<Control> control = AllControlTypes::make(type)) return control;
+    luaL_error(L, "unknown descriptor Type \"%s\", expected %s%s", type.c_str(), AllControlTypes::names().c_str(), DescriptorPath::suffix().c_str());
     return nullptr;
 }
 
 } // namespace
 
+Control::~Control() {
+    for (const std::shared_ptr<Control>& child : children) child->parent = nullptr;
+    if (signals.empty() || !luauHost) return;
+    Luwow::Engine::StateLock lock(luauHost);
+    lua_State* L = luauHost->getMainState();
+    for (const auto& [key, ref] : signals) lua_unref(L, ref);
+}
+
 ILuauHost* controlHost() {
     return luauHost;
 }
 
-std::function<void()> syncHandler(Control& control) {
-    std::weak_ptr<Control> weak = control.shared_from_this();
-    return [weak] {
-        std::shared_ptr<Control> control = weak.lock();
-        if (!control || !control->alive || !luauHost) return;
-        Luwow::Engine::StateLock lock(luauHost);
-        control->sync(luauHost->getMainState());
-    };
+void stopControls() {
+    luauHost = nullptr;
+}
+
+IGuiModule* controlModule() {
+    return guiModule;
+}
+
+namespace {
+
+// Destroys the native controls of the control's tree, deepest first, which it keeps the properties of
+void destroyNatives(Control& control) {
+    for (auto it = control.children.rbegin(); it != control.children.rend(); ++it) destroyNatives(**it);
+    if (control.created) {
+        control.destroyNative();
+        control.created = false;
+    }
+}
+
+void releaseTreeSignals(lua_State* L, Control& control) {
+    for (const std::shared_ptr<Control>& child : control.children) releaseTreeSignals(L, *child);
+    releaseSignals(L, control);
+}
+
+} // namespace
+
+void releaseClosedWindow(lua_State* L, Control& window) {
+    for (auto it = window.children.rbegin(); it != window.children.rend(); ++it) destroyNatives(**it);
+    if (window.created) window.destroyNative();
+    releaseTreeSignals(L, window);
+}
+
+// Held while it runs, as what it runs may take the control away
+void syncFromNative(Control& control) {
+    if (!control.created || !control.alive || !luauHost) return;
+    std::shared_ptr<Control> held = control.shared_from_this();
+    Luwow::Engine::StateLock lock(luauHost);
+    held->sync(luauHost->getMainState());
+}
+
+void fireFromNative(Control& control, const char* event, const std::function<int(lua_State*)>& push) {
+    if (!control.created || !control.alive || !luauHost) return;
+    std::shared_ptr<Control> held = control.shared_from_this();
+    Luwow::Engine::StateLock lock(luauHost);
+    lua_State* L = luauHost->getMainState();
+    fireSignal(L, *held, event, push ? push(L) : 0);
 }
 
 // Signals
@@ -275,18 +369,9 @@ void fireSignal(lua_State* L, Control& control, const std::string& key, int narg
     lua_pop(L, 1);
 }
 
-bool isControlType(const std::string& className) {
-    return AllControlTypes::has(className);
-}
-
 void* nativeHandle(Control& control) {
-    if (!ControlNode::Window::containing(control)) return nullptr;
-    IControl* native = AllControlTypes::nativeOf(control);
-    return native ? native->getNativeHandle() : nullptr;
-}
-
-std::string controlTypeNames() {
-    return AllControlTypes::names();
+    if (!control.created || !Window::containing(control)) return nullptr;
+    return control.getNativeHandle();
 }
 
 // The tree
@@ -304,7 +389,7 @@ size_t positionOf(lua_State* L, Control& parent, int index, bool inserting) {
         double position = lua_tonumber(L, index);
         size_t limit = inserting ? count + 1 : count;
         if (position != std::floor(position) || position < 1 || position > (double)limit) {
-            luaL_error(L, "position %g is outside 1 to %d", position, (int)limit);
+            luaL_error(L, "position %s is outside 1 to %d", describeValue(L, index).c_str(), (int)limit);
         }
         return (size_t)position - 1;
     }
@@ -313,7 +398,7 @@ size_t positionOf(lua_State* L, Control& parent, int index, bool inserting) {
         for (size_t i = 0; i < count; ++i) {
             if (parent.children[i]->name == name) return i;
         }
-        luaL_error(L, "the %s has no child named '%s'", parent.typeName(), name);
+        luaL_error(L, "the %s has no child named \"%s\"", parent.typeName(), name);
     }
     if (std::shared_ptr<Control> control = controlArg(L, index)) {
         for (size_t i = 0; i < count; ++i) {
@@ -321,7 +406,8 @@ size_t positionOf(lua_State* L, Control& parent, int index, bool inserting) {
         }
         luaL_error(L, "the %s isn't a child of this %s", control->typeName(), parent.typeName());
     }
-    luaL_error(L, inserting ? "the position must be a number or a child control" : "expected a child control, its name or its position");
+    luaL_error(L, inserting ? "the position must be a number or a child control, got %s" : "expected a child control, its name or its position, got %s",
+        describeValue(L, index).c_str());
     return 0;
 }
 
@@ -330,21 +416,25 @@ void removeChild(lua_State* L, Control& parent, size_t index) {
     destroyTree(L, *child);
     child->parent = nullptr;
     parent.children.erase(parent.children.begin() + (std::ptrdiff_t)index);
+    parent.childrenChanged();
 }
 
 int callFunctionOnMainThread(lua_State* L) {
     int nargs = lua_gettop(L) - 1;
-    if (guiModule->isMainThread()) {
-        lua_call(L, nargs, LUA_MULTRET);
-        return lua_gettop(L);
-    }
     int status = LUA_OK;
-    bool ran = guiModule->runOnMainThread([&] {
-        Luwow::Engine::StateLock lock(luauHost);
+    if (guiModule->isMainThread()) {
         status = lua_pcall(L, nargs, LUA_MULTRET, 0);
-    });
-    if (!ran) luaL_error(L, "gui can't be used from this thread, the main thread's windows are closed");
-    if (status != LUA_OK) lua_error(L);
+    } else {
+        bool ran = guiModule->runOnMainThread([&] {
+            Luwow::Engine::StateLock lock(luauHost);
+            status = lua_pcall(L, nargs, LUA_MULTRET, 0);
+        });
+        if (!ran) guiError(L, "gui can't be used from this thread, the main thread's windows are closed");
+    }
+    if (status != LUA_OK) {
+        addErrorTrace(L);
+        lua_error(L);
+    }
     return lua_gettop(L);
 }
 
@@ -379,31 +469,37 @@ namespace {
 
 // The control of the descriptor at index with its Children, without native controls. A control that fails partway is
 // taken away again.
-std::shared_ptr<Control> readControlTree(lua_State* L, int index, IGuiModule* gui, Control* parent, size_t position, const char* key) {
+std::shared_ptr<Control> readControlTree(lua_State* L, int index, Control* parent, size_t position, const char* key) {
     index = lua_absindex(L, index);
     if (!lua_istable(L, index)) {
-        luaL_error(L, "a descriptor must be a table, got %s", luaL_typename(L, index));
+        luaL_error(L, "a descriptor must be a table, got %s%s", describeValue(L, index).c_str(), DescriptorPath::suffix().c_str());
     }
 
     lua_getfield(L, index, "Type");
-    if (!lua_isstring(L, -1)) {
-        luaL_error(L, "a descriptor needs a Type, a string");
+    if (lua_type(L, -1) != LUA_TSTRING) {
+        luaL_error(L, "a descriptor needs a Type, a string, got %s%s", describeValue(L, -1).c_str(), DescriptorPath::suffix().c_str());
     }
     std::string type = lua_tostring(L, -1);
     lua_pop(L, 1);
-    std::shared_ptr<Control> control = makeControl(L, type, gui);
+    std::shared_ptr<Control> control = makeControl(L, type);
+    // The one given to gui is where the path to the others starts
+    std::optional<DescriptorPath> root;
+    if (DescriptorPath::empty()) root.emplace(type);
+    const std::string where = DescriptorPath::suffix();
 
     std::string name;
     lua_getfield(L, index, "Name");
     if (!lua_isnil(L, -1)) {
-        if (lua_type(L, -1) != LUA_TSTRING) luaL_error(L, "a %s's Name must be a string", type.c_str());
+        if (lua_type(L, -1) != LUA_TSTRING) {
+            luaL_error(L, "a %s's Name must be a string, got %s%s", type.c_str(), describeValue(L, -1).c_str(), where.c_str());
+        }
         name = lua_tostring(L, -1);
     }
     lua_pop(L, 1);
     if (key) {
-        if (!*key) luaL_error(L, "a %s's key in Children can't be empty", type.c_str());
+        if (!*key) luaL_error(L, "a %s's key in Children can't be empty%s", type.c_str(), where.c_str());
         if (!name.empty() && name != key) {
-            luaL_error(L, "the %s keyed '%s' in Children is named '%s'", type.c_str(), key, name.c_str());
+            luaL_error(L, "the %s keyed \"%s\" in Children is named \"%s\"%s", type.c_str(), key, name.c_str(), where.c_str());
         }
         name = key;
     }
@@ -411,7 +507,9 @@ std::shared_ptr<Control> readControlTree(lua_State* L, int index, IGuiModule* gu
     double order = 0;
     lua_getfield(L, index, "Order");
     if (!lua_isnil(L, -1)) {
-        if (lua_type(L, -1) != LUA_TNUMBER) luaL_error(L, "a %s's Order must be a number", type.c_str());
+        if (lua_type(L, -1) != LUA_TNUMBER) {
+            luaL_error(L, "a %s's Order must be a number, got %s%s", type.c_str(), describeValue(L, -1).c_str(), where.c_str());
+        }
         order = lua_tonumber(L, -1);
     }
     lua_pop(L, 1);
@@ -421,7 +519,7 @@ std::shared_ptr<Control> readControlTree(lua_State* L, int index, IGuiModule* gu
         lua_getfield(L, index, "Children");
         bool hasChildren = !lua_isnil(L, -1);
         lua_pop(L, 1);
-        if (hasChildren) luaL_error(L, "%s descriptors don't take Children", type.c_str());
+        if (hasChildren) luaL_error(L, "%s descriptors don't take Children%s", type.c_str(), where.c_str());
     }
 
     control->readProperties(L, index);
@@ -431,22 +529,22 @@ std::shared_ptr<Control> readControlTree(lua_State* L, int index, IGuiModule* gu
     if (parent) parent->children.insert(parent->children.begin() + (std::ptrdiff_t)position, control);
 
     try {
-        if (const char* event = control->commandEvent()) {
-            // A handler in the descriptor is connected to the event's signal
+        // A handler in the descriptor is connected to its event's signal
+        for (const char* event : control->events()) {
             lua_getfield(L, index, event);
             if (lua_isfunction(L, -1)) {
                 pushSignal(L, *control, event);
                 Signals::connect(L, -1, -2);
                 lua_pop(L, 2);
             } else if (!lua_isnil(L, -1)) {
-                luaL_error(L, "a %s's %s must be a function", type.c_str(), event);
+                luaL_error(L, "a %s's %s must be a function, got %s%s", type.c_str(), event, describeValue(L, -1).c_str(), where.c_str());
             }
             lua_pop(L, 1);
         }
 
         if (control->takesChildren()) {
             lua_getfield(L, index, "Children");
-            if (!lua_isnil(L, -1)) readChildren(L, -1, gui, *control);
+            if (!lua_isnil(L, -1)) readChildren(L, -1, *control);
             lua_pop(L, 1);
         }
     } catch (...) {
@@ -459,26 +557,55 @@ std::shared_ptr<Control> readControlTree(lua_State* L, int index, IGuiModule* gu
 
 } // namespace
 
-std::shared_ptr<Control> buildControl(lua_State* L, int index, IGuiModule* gui, Control* parent, size_t position, const char* key) {
-    std::shared_ptr<Control> control = readControlTree(L, index, gui, parent, position, key);
+std::shared_ptr<Control> buildControl(lua_State* L, int index, Control* parent, size_t position, const char* key) {
+    std::shared_ptr<Control> control = readControlTree(L, index, parent, position, key);
     createNativesInWindow(L, control, position);
     return control;
 }
 
+namespace {
+
+void checkCanAttach(lua_State* L, const Control& control, Control& parent) {
+    for (Control* ancestor = &parent; ancestor; ancestor = ancestor->parent) {
+        if (ancestor == &control) luaL_error(L, "can't add a %s under itself", control.typeName());
+    }
+    checkCanAdd(L, parent, control, control.name);
+}
+
+} // namespace
+
 void attachControl(lua_State* L, const std::shared_ptr<Control>& control, Control& parent, size_t position) {
     if (control->parent) luaL_error(L, "the %s already has a parent", control->typeName());
-    for (Control* ancestor = &parent; ancestor; ancestor = ancestor->parent) {
-        if (ancestor == control.get()) luaL_error(L, "can't add a %s under itself", control->typeName());
-    }
-    checkCanAdd(L, parent, *control, control->name);
+    checkCanAttach(L, *control, parent);
     control->parent = &parent;
     parent.children.insert(parent.children.begin() + (std::ptrdiff_t)position, control);
     createNativesInWindow(L, control, position);
 }
 
-int createComponent(lua_State* L, IGuiModule* gui) {
-    luaL_checktype(L, 1, LUA_TTABLE);
-    pushControl(L, buildControl(L, 1, gui, nullptr, 0));
+int setControlParent(lua_State* L, Control& control) {
+    std::shared_ptr<Control> parent = lua_isnil(L, 3) ? nullptr : controlArg(L, 3);
+    if (!parent && !lua_isnil(L, 3)) {
+        luaL_error(L, "%s's Parent must be a control or nil, got %s", control.typeName(), describeValue(L, 3).c_str());
+    }
+    if (parent && !parent->alive) luaL_error(L, "the %s was removed", parent->typeName());
+    if (parent.get() == control.parent) return 0;
+    if (parent) checkCanAttach(L, control, *parent);
+    std::shared_ptr<Control> held = control.shared_from_this();
+    if (Control* old = control.parent) {
+        destroyNatives(control);
+        old->children.erase(std::find(old->children.begin(), old->children.end(), held));
+        control.parent = nullptr;
+        old->childrenChanged();
+    }
+    if (parent) attachControl(L, held, *parent, parent->children.size());
+    lua_pushvalue(L, 3);
+    fireSignal(L, control, "Changed:Parent", 1);
+    return 0;
+}
+
+int createComponent(lua_State* L) {
+    if (!lua_istable(L, 1)) luaL_error(L, "gui.createComponent takes a descriptor, a table, got %s", describeValue(L, 1).c_str());
+    pushControl(L, buildControl(L, 1, nullptr, 0));
     return 1;
 }
 

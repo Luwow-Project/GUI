@@ -1,23 +1,12 @@
 #pragma once
 
-#include "IGuiModule.h"
 #include <windows.h>
+#include "ControlNodes/Menu.h"
+#include "ControlNodes/MenuBar.h"
 
 namespace Luwow::Gui {
 
-class Window;
-
-class MenuBar : public IMenuBar {
-public:
-    explicit MenuBar(IWindow* parent);
-    ~MenuBar() override;
-    void* getNativeHandle() const override { return menu; }
-
-    void insertMenu(size_t index, IMenu* menu) override;
-
-private:
-    Window* window = nullptr;
-    HMENU menu = nullptr;
-};
+// A menu whose popup was made, put in at the index among its menus
+void insertMenu(MenuBar& bar, size_t index, Menu& added);
 
 } // namespace Luwow::Gui

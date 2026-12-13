@@ -4,16 +4,22 @@
 
 namespace Luwow::Gui {
 
-Window::Window(const WindowDescriptor& descriptor) {
+HWND hostOf(Control& parent) {
+    return (HWND)parent.getNativeHandle();
+}
+
+void Window::createNative(Control* parent, size_t position) {
+    (void)parent;
+    (void)position;
     hWnd = CreateWindowExA(
         WS_EX_CLIENTEDGE,
         "LuwowWindow",
-        descriptor.Title.c_str(),
-        WS_OVERLAPPEDWINDOW,
-        descriptor.Left,
-        descriptor.Top,
-        descriptor.Width,
-        descriptor.Height,
+        properties.Title.c_str(),
+        WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+        properties.Left,
+        properties.Top,
+        properties.Width,
+        properties.Height,
         NULL,
         NULL,
         GetModuleHandle(NULL),
@@ -25,21 +31,47 @@ Window::Window(const WindowDescriptor& descriptor) {
     }
 
     SetWindowLongPtr(hWnd, GWLP_USERDATA, (LONG_PTR)this);
+    opened();
 }
 
-uint16_t Window::registerControl(IControl* control) {
+void Window::destroyNative() {
+    if (!hWnd) return;
+    HWND destroying = hWnd;
+    SetWindowLongPtr(destroying, GWLP_USERDATA, 0);
+    destroyed(*this);
+    DestroyWindow(destroying);
+}
+
+void Window::getContentSize(int& width, int& height) const {
+    RECT client = {};
+    if (hWnd) GetClientRect(hWnd, &client);
+    width = client.right;
+    height = client.bottom;
+}
+
+void* Window::getNativeHandle() const {
+    return hWnd;
+}
+
+bool Window::isOpen() const {
+    return hWnd != NULL;
+}
+
+uint16_t NativeWindow::registerControl(Control& control, Notified notified) {
     uint16_t id = nextControlId++;
-    controls[id] = control;
+    controls[id] = { &control, notified };
     return id;
 }
 
-void Window::unregisterControl(uint16_t id) {
+void NativeWindow::unregisterControl(uint16_t id) {
     controls.erase(id);
 }
 
-IControl* Window::getControl(uint16_t id) const {
+void NativeWindow::notify(uint16_t id, unsigned code) {
     auto it = controls.find(id);
-    return it == controls.end() ? nullptr : it->second;
+    if (it == controls.end()) return;
+    Registered registered = it->second;
+    registered.notified(*registered.control, code);
 }
 
 void Window::show() {
@@ -51,12 +83,14 @@ void Window::show() {
     ShowWindow(hWnd, SW_SHOW);
 }
 
-void Window::destroyed() {
-    hWnd = NULL;
-    if (shown) {
-        shown = false;
+void destroyed(Window& window) {
+    window.hWnd = NULL;
+    bool wasShown = window.shown;
+    if (wasShown) {
+        window.shown = false;
         windowClosed();
     }
+    window.closed(wasShown);
 }
 
 void Window::close() {
@@ -87,15 +121,6 @@ void Window::getBounds(int& left, int& top, int& width, int& height) const {
     top = rect.top;
     width = rect.right - rect.left;
     height = rect.bottom - rect.top;
-}
-
-Window::~Window() {
-    if (hWnd) {
-        HWND destroying = hWnd;
-        SetWindowLongPtr(destroying, GWLP_USERDATA, 0);
-        destroyed();
-        DestroyWindow(destroying);
-    }
 }
 
 } // namespace Luwow::Gui

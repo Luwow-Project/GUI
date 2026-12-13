@@ -1,16 +1,6 @@
 #include "GuiModule.h"
 #include "ControlNodes/Window.h"
-// The platform's controls, from its folder
-#include "Window.h"
-#include "Button.h"
-#include "TextLabel.h"
-#include "TextBox.h"
-#include "TextArea.h"
-#include "Dropdown.h"
-#include "Checkbox.h"
-#include "MenuBar.h"
-#include "Menu.h"
-#include "MenuItem.h"
+// The platform's file dialog, from its folder
 #include "FileDialog.h"
 
 #include "lua.h"
@@ -44,19 +34,18 @@ GuiModule* getModuleInstance(lua_State* L) {
 }
 
 int createComponentNow(lua_State* L) {
-    return Luwow::Gui::createComponent(L, getModuleInstance(L));
+    return Luwow::Gui::createComponent(L);
 }
 
 // gui.showFileDialog(descriptor, parent?), the chosen paths, nil when it's cancelled
 int showFileDialogNow(lua_State* L) {
     FileDialogDescriptor descriptor = getFileDialogDescriptor(L, 1);
-    IWindow* parent = nullptr;
+    Window* parent = nullptr;
     if (!lua_isnoneornil(L, 2)) {
-        auto* window = dynamic_cast<ControlNode::Window*>(controlArg(L, 2).get());
-        if (!window) luaL_typeerror(L, 2, ControlNode::Window::TypeName);
-        parent = window->native.get();
+        parent = dynamic_cast<Window*>(controlArg(L, 2).get());
+        if (!parent) luaL_typeerror(L, 2, Window::TypeName);
     }
-    std::vector<std::string> paths = getModuleInstance(L)->showFileDialog(descriptor, parent);
+    std::vector<std::string> paths = showNativeFileDialog(descriptor, parent);
     if (paths.empty()) {
         lua_pushnil(L);
         return 1;
@@ -142,10 +131,11 @@ void GuiModule::run() {
         loopRunning = false;
     }
     loopEnded = true;
+    stopControls();
 }
 
-bool GuiModule::runOnMainThread(const std::function<void()>& work) {
-    if (isMainThread()) {
+bool GuiModule::runOnMainThread(const std::function<void()>& work, bool later) {
+    if (isMainThread() && !later) {
         work();
         return true;
     }
@@ -153,6 +143,7 @@ bool GuiModule::runOnMainThread(const std::function<void()>& work) {
 
     auto call = std::make_shared<MainThreadCall>(work);
     if (!post(call)) return false;
+    if (later) return true;
     Luwow::Engine::StateRelease release(host);
     return call->wait(loopEnded);
 }
@@ -171,50 +162,6 @@ const char* GuiModule::getModuleAlias() const {
 
 const LuauExport* GuiModule::getExports() const {
     return exports;
-}
-
-IWindow* GuiModule::createWindow(const WindowDescriptor& descriptor) {
-    return new Window(descriptor);
-}
-
-IButton* GuiModule::createButton(const ButtonDescriptor& descriptor, IWindow* window) {
-    return new Button(descriptor, window);
-}
-
-ITextLabel* GuiModule::createTextLabel(const TextLabelDescriptor& descriptor, IWindow* window) {
-    return new TextLabel(descriptor, window);
-}
-
-ITextBox* GuiModule::createTextBox(const TextBoxDescriptor& descriptor, IWindow* window) {
-    return new TextBox(descriptor, window);
-}
-
-ITextArea* GuiModule::createTextArea(const TextAreaDescriptor& descriptor, IWindow* window) {
-    return new TextArea(descriptor, window);
-}
-
-IDropdown* GuiModule::createDropdown(const DropdownDescriptor& descriptor, IWindow* window) {
-    return new Dropdown(descriptor, window);
-}
-
-ICheckbox* GuiModule::createCheckbox(const CheckboxDescriptor& descriptor, IWindow* window) {
-    return new Checkbox(descriptor, window);
-}
-
-IMenuBar* GuiModule::createMenuBar(IWindow* window) {
-    return new MenuBar(window);
-}
-
-IMenu* GuiModule::createMenu(const MenuDescriptor& descriptor) {
-    return new Menu(descriptor);
-}
-
-IMenuItem* GuiModule::createMenuItem(const MenuItemDescriptor& descriptor, IWindow* window) {
-    return new MenuItem(descriptor, window);
-}
-
-std::vector<std::string> GuiModule::showFileDialog(const FileDialogDescriptor& descriptor, IWindow* parent) {
-    return showNativeFileDialog(descriptor, parent);
 }
 
 } // namespace Luwow::Gui

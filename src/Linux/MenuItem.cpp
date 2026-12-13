@@ -1,26 +1,22 @@
-#include "MenuItem.h"
+#include "Menu.h"
 #include "Mnemonic.h"
-#include "Window.h"
-
-#include <stdexcept>
 
 namespace Luwow::Gui {
 
-MenuItem::MenuItem(const MenuItemDescriptor& descriptor, IWindow* parent) {
-    if (!dynamic_cast<Window*>(parent)) {
-        throw std::runtime_error("Parent window is not a Window");
-    }
-
-    item = Gtk::manage(new Gtk::MenuItem(windowsMnemonicToGtk(descriptor.Title), true));
-    activate = item->signal_activate().connect([this] {
-        if (onCommand) onCommand();
-    });
+void MenuItem::createNative(Control* parent, size_t position) {
+    item = Gtk::manage(new Gtk::MenuItem(windowsMnemonicToGtk(properties.Title), true));
+    activate = item->signal_activate().connect([this] { selected(); });
+    insertItem(*static_cast<Menu*>(parent), position, *this);
 }
 
 // Taken out of its menu, in it or not
-MenuItem::~MenuItem() {
+void MenuItem::destroyNative() {
     activate.disconnect();
     delete item;
+}
+
+void* MenuItem::getNativeHandle() const {
+    return item->gobj();
 }
 
 void MenuItem::setTitle(const std::string& title) {

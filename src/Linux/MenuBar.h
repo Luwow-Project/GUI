@@ -1,23 +1,14 @@
 #pragma once
 
-#include "IGuiModule.h"
+#include "ControlNodes/Menu.h"
+#include "ControlNodes/MenuBar.h"
 
 #include <gtkmm/menubar.h>
+#include <gtkmm/menuitem.h>
 
 namespace Luwow::Gui {
 
-class Window;
-
-class MenuBar : public IMenuBar {
-public:
-    explicit MenuBar(IWindow* parent);
-    ~MenuBar() override;
-    void* getNativeHandle() const override { return menuBar->gobj(); }
-
-    void insertMenu(size_t index, IMenu* menu) override;
-
-private:
-    Gtk::MenuBar* menuBar = nullptr;
-};
+// A menu whose title was made, put in at the index among its menus
+void insertMenu(MenuBar& bar, size_t index, Menu& menu);
 
 } // namespace Luwow::Gui
