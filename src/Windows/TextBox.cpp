@@ -59,7 +59,7 @@ void TextBox::destroyNative() {
     window->unregisterControl(id);
     if (!window->isOpen()) return;
     RemoveWindowSubclass(hEdit, EnterProc, 0);
-    DestroyWindow(hEdit);
+    destroyControl(hEdit);
 }
 
 void* TextBox::getNativeHandle() const {

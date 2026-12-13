@@ -16,6 +16,12 @@ HFONT messageFont(int size);
 // Draws what's behind a part of a control again, from its client area's top left, for a control that draws no
 // background to draw over
 void redrawBehind(HWND control, RECT area);
+// Disables a TextLabel, without having to make the control static.
+extern const wchar_t* const DisabledLabelProperty;
+// Marks a control's system font size property.
+extern const wchar_t* const TextSizeProperty;
+// Removes the properties above, and destroys the control
+void destroyControl(HWND control);
 
 // The main loop's count of shown windows. Closing the last one ends the loop, and a window that's never
 // shown doesn't keep it running.

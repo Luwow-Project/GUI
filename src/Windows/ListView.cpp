@@ -76,7 +76,7 @@ void ListView::createNative(Control* parent, size_t position) {
 
 void ListView::destroyNative() {
     window->unregisterControl(id);
-    if (window->isOpen()) DestroyWindow(hTree);
+    if (window->isOpen()) destroyControl(hTree);
 }
 
 void* ListView::getNativeHandle() const {

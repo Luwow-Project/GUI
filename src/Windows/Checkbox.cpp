@@ -43,7 +43,7 @@ void Checkbox::createNative(Control* parent, size_t position) {
 
 void Checkbox::destroyNative() {
     window->unregisterControl(id);
-    if (window->isOpen()) DestroyWindow(hCheck);
+    if (window->isOpen()) destroyControl(hCheck);
 }
 
 void* Checkbox::getNativeHandle() const {

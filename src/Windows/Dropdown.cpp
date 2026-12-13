@@ -47,7 +47,7 @@ void Dropdown::createNative(Control* parent, size_t position) {
 
 void Dropdown::destroyNative() {
     window->unregisterControl(id);
-    if (window->isOpen()) DestroyWindow(hCombo);
+    if (window->isOpen()) destroyControl(hCombo);
 }
 
 void* Dropdown::getNativeHandle() const {

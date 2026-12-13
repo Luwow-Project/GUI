@@ -28,6 +28,12 @@ Window* GetWindow(HWND hWnd) {
     return (Window*)GetWindowLongPtr(hWnd, GWLP_USERDATA);
 }
 
+bool isLabel(HWND control) {
+    char className[8] = {};
+    GetClassNameA(control, className, sizeof className);
+    return lstrcmpiA(className, "Static") == 0;
+}
+
 LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) {
     switch (message) {
         case WM_DESTROY:
@@ -51,10 +57,9 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) 
         }
         case WM_CTLCOLORSTATIC: // Make the label backgrounds transparent
         {
-            char className[8] = {};
-            GetClassNameA((HWND)lParam, className, sizeof className);
-            if (lstrcmpiA(className, "Static") != 0) break;
+            if (!isLabel((HWND)lParam)) break;
             SetBkMode((HDC)wParam, TRANSPARENT);
+            if (GetPropW((HWND)lParam, DisabledLabelProperty)) SetTextColor((HDC)wParam, GetSysColor(COLOR_GRAYTEXT));
             return (LRESULT)GetStockObject(NULL_BRUSH);
         }
         case WM_NOTIFY:
@@ -73,8 +78,27 @@ void setNativeVisible(void* handle, bool visible) {
     if (handle) ShowWindow((HWND)handle, visible ? SW_SHOWNA : SW_HIDE);
 }
 
+const wchar_t* const DisabledLabelProperty = L"LuwowDisabledLabel";
+const wchar_t* const TextSizeProperty = L"LuwowTextSize";
+
+void destroyControl(HWND control) {
+    RemovePropW(control, DisabledLabelProperty);
+    RemovePropW(control, TextSizeProperty);
+    DestroyWindow(control);
+}
+
 void setNativeEnabled(void* handle, bool enabled) {
-    if (handle) EnableWindow((HWND)handle, enabled);
+    if (!handle) return;
+    HWND control = (HWND)handle;
+    if (isLabel(control)) {
+        if (enabled) RemovePropW(control, DisabledLabelProperty);
+        else SetPropW(control, DisabledLabelProperty, (HANDLE)1);
+        RECT rect = {};
+        GetClientRect(control, &rect);
+        redrawBehind(control, rect);
+        return;
+    }
+    EnableWindow(control, enabled);
 }
 
 HFONT messageFont(int size) {
@@ -92,7 +116,11 @@ HFONT messageFont(int size) {
 }
 
 void setNativeTextSize(void* handle, int size) {
-    if (handle) SendMessage((HWND)handle, WM_SETFONT, (WPARAM)messageFont(size), TRUE);
+    if (!handle) return;
+    HWND control = (HWND)handle;
+    if (size > 0) SetPropW(control, TextSizeProperty, (HANDLE)1);
+    else RemovePropW(control, TextSizeProperty);
+    SendMessage(control, WM_SETFONT, (WPARAM)messageFont(size), TRUE);
 }
 
 void setNativeStacking(const std::vector<void*>& handles) {

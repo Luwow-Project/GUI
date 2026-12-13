@@ -30,7 +30,7 @@ void TextLabel::createNative(Control* parent, size_t position) {
 }
 
 void TextLabel::destroyNative() {
-    if (window->isOpen()) DestroyWindow(hLabel);
+    if (window->isOpen()) destroyControl(hLabel);
 }
 
 void* TextLabel::getNativeHandle() const {

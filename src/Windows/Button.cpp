@@ -42,7 +42,7 @@ void Button::createNative(Control* parent, size_t position) {
 
 void Button::destroyNative() {
     window->unregisterControl(id);
-    if (window->isOpen()) DestroyWindow(hButton);
+    if (window->isOpen()) destroyControl(hButton);
 }
 
 void* Button::getNativeHandle() const {

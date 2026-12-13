@@ -2,6 +2,7 @@
 #include "ControlNodes/TextArea.h"
 #include "Window.h"
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 namespace Luwow::Gui {
@@ -10,6 +11,25 @@ namespace {
 
 void notified(Control& control, UINT code) {
     if (code == EN_CHANGE) static_cast<TextArea&>(control).textChanged();
+}
+
+std::string toControl(const std::string& text) {
+    std::string converted;
+    converted.reserve(text.size());
+    for (size_t i = 0; i < text.size(); ++i) {
+        if (text[i] == '\n' && (i == 0 || text[i - 1] != '\r')) converted += '\r';
+        converted += text[i];
+    }
+    return converted;
+}
+
+std::string fromControl(std::string text) {
+    size_t kept = 0;
+    for (size_t i = 0; i < text.size(); ++i) {
+        if (text[i] != '\r' || i + 1 == text.size() || text[i + 1] != '\n') text[kept++] = text[i];
+    }
+    text.resize(kept);
+    return text;
 }
 
 } // namespace
@@ -24,7 +44,7 @@ void TextArea::createNative(Control* parent, size_t position) {
     hEdit = CreateWindowExA(
         WS_EX_CLIENTEDGE,
         "EDIT",
-        properties.Text.c_str(),
+        toControl(properties.Text).c_str(),
         WS_TABSTOP | WS_VISIBLE | WS_CHILD | WS_CLIPSIBLINGS | WS_VSCROLL | ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN | ES_LEFT,
         properties.Left,
         properties.Top,
@@ -43,7 +63,7 @@ void TextArea::createNative(Control* parent, size_t position) {
 
 void TextArea::destroyNative() {
     window->unregisterControl(id);
-    if (window->isOpen()) DestroyWindow(hEdit);
+    if (window->isOpen()) destroyControl(hEdit);
 }
 
 void* TextArea::getNativeHandle() const {
@@ -53,7 +73,7 @@ void* TextArea::getNativeHandle() const {
 void TextArea::setText(const std::string& text) {
     if (!window->isOpen()) return;
     updating = true;
-    SetWindowTextA(hEdit, text.c_str());
+    SetWindowTextA(hEdit, toControl(text).c_str());
     updating = false;
 }
 
@@ -63,7 +83,7 @@ std::string TextArea::getText() const {
     if (length <= 0) return {};
     std::vector<char> buffer(static_cast<size_t>(length) + 1);
     GetWindowTextA(hEdit, buffer.data(), length + 1);
-    return std::string(buffer.data(), static_cast<size_t>(length));
+    return fromControl(std::string(buffer.data(), static_cast<size_t>(length)));
 }
 
 void TextArea::setBounds(int left, int top, int width, int height) {
